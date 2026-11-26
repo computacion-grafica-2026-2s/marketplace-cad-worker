@@ -1,0 +1,38 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Lock file is up to date with pyproject.toml
+        run: uv lock --check
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Ruff (lint)
+        run: uv run ruff check .
+      - name: Ruff (format)
+        run: uv run ruff format --check .
+      - name: Mypy
+        run: uv run mypy
+      - name: Pytest (the integration test is skipped without CAD_INTEGRATION_BASE_URL)
+        run: uv run pytest
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t marketplace-cad-worker:ci .
+      - name: The package starts and refuses an incomplete configuration
+        run: |
+          set +e
+          docker run --rm marketplace-cad-worker:ci
+          code=$?
+          echo "exit code: $code"
+          test "$code" -eq 2
