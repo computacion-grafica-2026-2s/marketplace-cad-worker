@@ -297,3 +297,10 @@ def test_fail_mode_parser() -> None:
     for bad in ("random:", "random:2", "random:-1", "random:x", "boom", ""):
         with pytest.raises(ValueError):
             FailMode.parse(bad)
+
+
+def test_pdf_bytes_are_deterministic_for_the_same_job() -> None:
+    first = make_executor().execute(make_job())
+    second = make_executor().execute(make_job())
+    assert first.pdf == second.pdf
+    assert first.result["pdf"]["sha256"] == second.result["pdf"]["sha256"]
