@@ -1,0 +1,50 @@
+[project]
+name = "pdf3d-spike"
+version = "0.0.1"
+description = "Spike: STEP or procedural geometry to an interactive 3D PDF (U3D/PRC) on Linux"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "build123d==0.14.0",
+    "cadquery-ocp==8.0.1.1.0",
+    "numpy==2.5.5",
+    "scipy==1.18.1",
+    "fast-simplification==0.2.0",
+    "vtk==9.6.2",
+    "pikepdf==10.18.4",
+    "pillow==13.0.0",
+    "pypdf==7.3.0",
+    "psutil==7.2.2",
+]
+
+[dependency-groups]
+dev = [
+    "ruff==0.17.6",
+    "pytest==9.2.0",
+]
+
+[project.scripts]
+pdf3d = "pdf3d.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pdf3d"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+# S603/S607: the spike calls trusted local converters (IDTFConverter, mesh2prc) by design.
+ignore = ["E501", "S603", "S607"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

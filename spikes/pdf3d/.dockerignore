@@ -1,0 +1,7 @@
+.venv
+out
+native/src
+native/build
+native/install
+**/__pycache__
+.ruff_cache

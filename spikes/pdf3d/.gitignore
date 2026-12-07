@@ -1,0 +1,13 @@
+# Native sources, build trees and binaries (rebuilt by native/build.sh)
+native/src/
+native/build/
+native/install/
+# Generated models, PDFs and benchmark scratch (heavy; never commit)
+out/
+*.pdf
+*.u3d
+*.prc
+*.idtf
+*.m2p
+*.step
+*.stp
