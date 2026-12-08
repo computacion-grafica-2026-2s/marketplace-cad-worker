@@ -28,6 +28,27 @@ def local_sources_for(base: Path, group: str) -> Path:
     return nested if nested.is_dir() else base
 
 
+def _source_name(key: str, prefix: str) -> str | None:
+    """File name of `key` inside `prefix` (`sources/<group>/`), None for entries to skip.
+
+    Folder markers (`prefix` itself) and nested keys (`prefix` + `a/b.step`) are skipped: sources are a
+    flat folder. Keys that try to leave the prefix are an error, never silently ignored.
+    """
+    if not key.startswith(prefix):
+        raise ConfigError(f"source key outside {prefix!r}: {key!r}")
+    name = key[len(prefix) :]
+    if not name:
+        return None
+    segments = name.split("/")
+    if segments[-1] == "":  # a folder marker such as `<prefix>sub/`
+        segments = segments[:-1]
+    if any(s in ("", ".", "..") or "\\" in s or "\x00" in s for s in segments):
+        raise ConfigError(f"unsafe source key (empty, '.' or '..' segment): {key!r}")
+    if len(segments) != 1 or name.endswith("/"):
+        return None
+    return name
+
+
 def download_group_sources(client: S3Client, bucket: str, group: str, dest: Path) -> Path | None:
     """Download `sources/<group>/` into `dest/<group>`. Returns None when the prefix is empty."""
     prefix = f"{S3_PREFIX}/{group}/"
@@ -37,8 +58,8 @@ def download_group_sources(client: S3Client, bucket: str, group: str, dest: Path
     for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
         for obj in page.get("Contents", []):
             key = obj["Key"]
-            name = key[len(prefix) :]
-            if not name or name.endswith("/") or "/" in name:  # flat folder only; never escape `target`
+            name = _source_name(key, prefix)
+            if name is None:
                 continue
             target.mkdir(parents=True, exist_ok=True)
             client.download_file(bucket, key, str(target / name))

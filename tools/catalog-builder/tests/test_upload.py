@@ -14,7 +14,12 @@ from moto import mock_aws
 from catalog_builder.manifest import FileRef, ModelEntry, model_paths, sha256_file
 from catalog_builder.pipeline import write_manifest_files
 from catalog_builder.s3 import ConfigError, make_client, settings_from_env
-from catalog_builder.sources import download_group_sources, local_sources_for, prepare_sources
+from catalog_builder.sources import (
+    _source_name,
+    download_group_sources,
+    local_sources_for,
+    prepare_sources,
+)
 from catalog_builder.upload import UploadError, upload_catalog
 
 VERSION = "20261208T153000Z-abc1234"
@@ -129,6 +134,9 @@ class FlakyClient:
     def get_object(self, **kwargs: Any) -> Any:
         return self.inner.get_object(**kwargs)
 
+    def list_objects_v2(self, **kwargs: Any) -> Any:
+        return self.inner.list_objects_v2(**kwargs)
+
 
 def test_transient_errors_are_retried_with_backoff(s3: Any, tmp_path: Path) -> None:
     make_catalog(tmp_path, ("uno",))
@@ -234,3 +242,144 @@ def test_prepare_sources_s3_and_local(s3: Any, tmp_path: Path, monkeypatch: pyte
     assert local["cajas_musicales"] == tmp_path / "cajas_musicales"
     assert local["demo"] == tmp_path
     assert local_sources_for(tmp_path, "otro") == tmp_path
+
+
+class FailOnKeyClient(FlakyClient):
+    """Fails every put of one object key with a transient error; everything else works."""
+
+    def __init__(self, inner: Any, bad_key: str) -> None:
+        super().__init__(inner, 0)
+        self.bad_key = bad_key
+
+    def put_object(self, **kwargs: Any) -> Any:
+        self.calls += 1
+        if kwargs["Key"] == self.bad_key:
+            raise ClientError({"Error": {"Code": "InternalError", "Message": "boom"}}, "PutObject")
+        return self.inner.put_object(**kwargs)
+
+
+def test_manifest_failure_leaves_current_json_unwritten(s3: Any, tmp_path: Path) -> None:
+    make_catalog(tmp_path, ("uno",))
+    client = FailOnKeyClient(s3, f"catalog/{VERSION}/manifest.json")
+    with pytest.raises(UploadError, match=r"manifest.json failed after 2 attempt"):
+        upload_catalog(client, BUCKET, tmp_path, retries=2, log=lambda _: None, sleep=lambda _: None)  # type: ignore[arg-type]
+    keys = {o["Key"] for o in s3.list_objects_v2(Bucket=BUCKET)["Contents"]}
+    assert f"catalog/{VERSION}/demo/uno.pdf" in keys  # the model files went up first
+    assert "catalog/current.json" not in keys
+    assert f"catalog/{VERSION}/manifest.json" not in keys
+
+
+def test_an_existing_version_is_never_overwritten(s3: Any, tmp_path: Path) -> None:
+    make_catalog(tmp_path, ("uno",))
+    upload_catalog(s3, BUCKET, tmp_path, log=lambda _: None)
+    before = {o["Key"]: o["ETag"] for o in s3.list_objects_v2(Bucket=BUCKET)["Contents"]}
+    rec = Recorder(s3)
+    with pytest.raises(UploadError, match="already exists"):
+        upload_catalog(s3, BUCKET, tmp_path, log=lambda _: None)
+    assert rec.puts == []  # not a single write, `current.json` included
+    assert {o["Key"]: o["ETag"] for o in s3.list_objects_v2(Bucket=BUCKET)["Contents"]} == before
+
+
+def test_a_partial_earlier_upload_also_blocks_the_version(s3: Any, tmp_path: Path) -> None:
+    make_catalog(tmp_path, ("uno",))
+    s3.put_object(Bucket=BUCKET, Key=f"catalog/{VERSION}/demo/uno.pdf", Body=b"leftover")
+    with pytest.raises(UploadError, match="already exists"):
+        upload_catalog(s3, BUCKET, tmp_path, log=lambda _: None)
+    assert s3.get_object(Bucket=BUCKET, Key=f"catalog/{VERSION}/demo/uno.pdf")["Body"].read() == b"leftover"
+
+
+@pytest.mark.parametrize(
+    "manifest",
+    [
+        "catalog/20200101T000000Z-aaaaaaa/manifest.json",  # another version
+        f"catalog/{VERSION}/demo/uno.pdf",  # another file of the same version
+        f"catalog/{VERSION}/../{VERSION}/manifest.json",
+        f"/catalog/{VERSION}/manifest.json",
+        "../manifest.json",
+        f"catalog/{VERSION}/manifest.json/",
+    ],
+)
+def test_the_pointer_must_name_exactly_the_manifest_of_its_version(
+    s3: Any, tmp_path: Path, manifest: str
+) -> None:
+    make_catalog(tmp_path, ("uno",))
+    pointer_path = tmp_path / "catalog" / "current.json"
+    pointer = json.loads(pointer_path.read_text())
+    pointer["manifest"] = manifest
+    pointer_path.write_text(json.dumps(pointer))
+    with pytest.raises(UploadError, match="manifest must be exactly"):
+        upload_catalog(s3, BUCKET, tmp_path, log=lambda _: None)
+    assert "Contents" not in s3.list_objects_v2(Bucket=BUCKET)
+
+
+def test_the_pointer_version_must_be_well_formed(s3: Any, tmp_path: Path) -> None:
+    make_catalog(tmp_path, ("uno",))
+    pointer_path = tmp_path / "catalog" / "current.json"
+    pointer_path.write_text(
+        json.dumps({"schema_version": 1, "version": "../x", "manifest": "../x/manifest.json"})
+    )
+    with pytest.raises(UploadError, match="invalid version"):
+        upload_catalog(s3, BUCKET, tmp_path, log=lambda _: None)
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "sources/g/..",
+        "sources/g/../x.step",
+        "sources/g/./x.step",
+        "sources/g//x.step",
+        "sources/g/a//b.step",
+        "sources/g/..\\x.step",
+    ],
+)
+def test_unsafe_source_keys_are_rejected(key: str) -> None:
+    with pytest.raises(ConfigError, match="unsafe source key"):
+        _source_name(key, "sources/g/")
+
+
+def test_source_keys_outside_the_group_prefix_are_rejected() -> None:
+    with pytest.raises(ConfigError, match="outside"):
+        _source_name("sources/other/x.step", "sources/g/")
+
+
+@pytest.mark.parametrize(
+    ("key", "expected"),
+    [
+        ("sources/g/", None),  # folder marker created by consoles
+        ("sources/g/sub/", None),
+        ("sources/g/sub/b.step", None),  # nested: flat folders only
+        ("sources/g/Caja_v2.step", "Caja_v2.step"),
+    ],
+)
+def test_safe_source_keys(key: str, expected: str | None) -> None:
+    assert _source_name(key, "sources/g/") == expected
+
+
+class _FakePaginator:
+    def __init__(self, keys: list[str]) -> None:
+        self.keys = keys
+
+    def paginate(self, **_: Any) -> list[dict[str, Any]]:
+        return [{"Contents": [{"Key": k} for k in self.keys]}]
+
+
+class _FakeClient:
+    def __init__(self, keys: list[str]) -> None:
+        self.keys = keys
+        self.downloads: list[str] = []
+
+    def get_paginator(self, _: str) -> _FakePaginator:
+        return _FakePaginator(self.keys)
+
+    def download_file(self, bucket: str, key: str, dest: str) -> None:
+        self.downloads.append(key)
+        Path(dest).write_bytes(b"x")
+
+
+def test_a_malicious_key_aborts_the_download_before_writing_it(tmp_path: Path) -> None:
+    client = _FakeClient(["sources/g/ok.step", "sources/g/../escape.step"])
+    with pytest.raises(ConfigError, match="unsafe source key"):
+        download_group_sources(client, BUCKET, "g", tmp_path)  # type: ignore[arg-type]
+    assert "sources/g/../escape.step" not in client.downloads
+    assert not (tmp_path / "escape.step").exists()

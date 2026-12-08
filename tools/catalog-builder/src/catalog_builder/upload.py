@@ -17,7 +17,13 @@ from typing import TYPE_CHECKING, Any
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from catalog_builder.manifest import CURRENT_POINTER, ManifestError, sha256_file, validate_manifest
+from catalog_builder.manifest import (
+    CURRENT_POINTER,
+    ManifestError,
+    parse_version,
+    sha256_file,
+    validate_manifest,
+)
 
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
@@ -65,7 +71,18 @@ def load_local_catalog(out: Path) -> tuple[dict[str, Any], dict[str, Any], list[
     if not pointer_path.is_file():
         raise UploadError(f"{pointer_path} not found: run `catalog-builder build` first")
     pointer = json.loads(pointer_path.read_text(encoding="utf-8"))
-    manifest_path = out / pointer["manifest"]
+    if not isinstance(pointer, dict) or not isinstance(pointer.get("version"), str):
+        raise UploadError(f"{pointer_path} is not a valid pointer")
+    try:
+        parse_version(pointer["version"])
+    except ManifestError as exc:
+        raise UploadError(f"{pointer_path}: {exc}") from exc
+    expected_manifest = f"catalog/{pointer['version']}/manifest.json"
+    if pointer.get("manifest") != expected_manifest:
+        raise UploadError(
+            f"{pointer_path}: manifest must be exactly {expected_manifest!r}, got {pointer.get('manifest')!r}"
+        )
+    manifest_path = out / expected_manifest
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     try:
         validate_manifest(manifest)
@@ -81,6 +98,20 @@ def load_local_catalog(out: Path) -> tuple[dict[str, Any], dict[str, Any], list[
         if local.stat().st_size != item.size_bytes or sha256_file(local) != item.sha256:
             raise UploadError(f"local file does not match the manifest (size or sha256): {item.path}")
     return pointer, manifest, items
+
+
+def ensure_version_is_new(client: S3Client, bucket: str, version: str) -> None:
+    """Versions are immutable: refuse to upload when anything already lives under `catalog/<version>/`."""
+    prefix = f"catalog/{version}/"
+    try:
+        found = client.list_objects_v2(Bucket=bucket, Prefix=prefix, MaxKeys=1)
+    except (ClientError, BotoCoreError) as exc:
+        raise UploadError(f"cannot check whether {prefix} already exists: {exc}") from exc
+    if found.get("KeyCount", 0) > 0:
+        raise UploadError(
+            f"version {version} already exists in the bucket ({prefix}); versions are immutable. "
+            "Build again to get a new version (a partial upload also needs a new version)."
+        )
 
 
 def _is_fatal(exc: Exception) -> bool:
@@ -112,6 +143,7 @@ def upload_catalog(
     """Upload the catalogue found in `out`; returns the version. Each object gets up to `retries` attempts."""
     pointer, manifest, items = load_local_catalog(out)
     version: str = manifest["version"]
+    ensure_version_is_new(client, bucket, version)
     manifest_key = pointer["manifest"]
     manifest_bytes = (out / manifest_key).read_bytes()
     pointer_bytes = (out / CURRENT_POINTER).read_bytes()
