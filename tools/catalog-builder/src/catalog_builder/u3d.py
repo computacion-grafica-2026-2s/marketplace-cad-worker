@@ -96,11 +96,11 @@ def write_idtf(model: Model, path: Path) -> None:
         fh.write("}\n\n")
         fh.write(f'RESOURCE_LIST "MATERIAL" {{\n\tRESOURCE_COUNT {len(names)}\n')
         for i, (p, n) in enumerate(zip(model.parts, names, strict=True)):
-            r, g, b, a = p.rgba
+            r, gr, b, a = p.rgba
             fh.write(
                 f'\tRESOURCE {i} {{\n\t\tRESOURCE_NAME "M_{n}"\n'
-                f"\t\tMATERIAL_AMBIENT {0.25 * r:.4f} {0.25 * g:.4f} {0.25 * b:.4f}\n"
-                f"\t\tMATERIAL_DIFFUSE {r:.4f} {g:.4f} {b:.4f}\n"
+                f"\t\tMATERIAL_AMBIENT {0.25 * r:.4f} {0.25 * gr:.4f} {0.25 * b:.4f}\n"
+                f"\t\tMATERIAL_DIFFUSE {r:.4f} {gr:.4f} {b:.4f}\n"
                 "\t\tMATERIAL_SPECULAR 0.1500 0.1500 0.1500\n"
                 "\t\tMATERIAL_EMISSIVE 0.0000 0.0000 0.0000\n"
                 "\t\tMATERIAL_REFLECTIVITY 0.100000\n"

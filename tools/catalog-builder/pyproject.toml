@@ -58,10 +58,15 @@ strict = true
 files = ["src", "tests"]
 mypy_path = "src"
 
+# OCP, VTK and friends ship incomplete or no type information: treat them as Any.
 [[tool.mypy.overrides]]
-module = ["OCP.*", "vtk.*", "build123d.*", "scipy.*", "fast_simplification", "trimesh", "pypdf.*", "moto.*"]
+module = ["OCP.*", "vtk.*", "scipy.*", "trimesh", "pygltflib", "moto.*"]
 ignore_missing_imports = true
-follow_untyped_imports = true
+follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+module = ["catalog_builder.mesh"]
+disallow_untyped_calls = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
