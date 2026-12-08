@@ -97,6 +97,49 @@ def test_cajas_musicales_end_to_end_with_tiny_steps(tmp_path: Path, tiny_sources
     assert verify_catalog(tmp_path).ok
 
 
+@pytest.mark.usefixtures("needs_u3d")
+def test_a_failed_build_removes_the_stale_pointer(tmp_path: Path) -> None:
+    ok = build_catalog(["demo"], tmp_path, {}, VERSION, tolerance=0.5, log=lambda _: None)
+    assert not ok.errors
+    pointer = tmp_path / "catalog" / "current.json"
+    assert pointer.is_file()
+    failed = build_catalog(
+        ["cajas_musicales"], tmp_path, {"cajas_musicales": tmp_path / "empty"}, VERSION, log=lambda _: None
+    )
+    assert failed.errors
+    assert not pointer.exists()  # `upload --out` cannot publish the previous version by mistake
+
+
+@pytest.mark.usefixtures("needs_u3d")
+def test_parallel_build_matches_the_sequential_one(tmp_path: Path) -> None:
+    seq, par = tmp_path / "seq", tmp_path / "par"
+    a = build_catalog(["demo"], seq, {}, VERSION, tolerance=0.5, jobs=1, log=lambda _: None)
+    b = build_catalog(["demo"], par, {}, VERSION, tolerance=0.5, jobs=2, log=lambda _: None)
+    assert not a.errors, a.errors
+    assert not b.errors, b.errors
+    assert sorted(e.key for e in b.entries) == ["caja", "cilindro"]
+    man_a = json.loads((seq / "catalog" / VERSION / "manifest.json").read_text())
+    man_b = json.loads((par / "catalog" / VERSION / "manifest.json").read_text())
+    assert [(m["key"], m["triangles"], m["parts"]) for m in man_a["models"]] == [
+        (m["key"], m["triangles"], m["parts"]) for m in man_b["models"]
+    ]
+    assert verify_catalog(par).ok
+
+
+@pytest.mark.usefixtures("needs_u3d")
+def test_a_failing_combination_in_a_parallel_build_is_reported(tmp_path: Path) -> None:
+    report = build_catalog(
+        ["cajas_musicales"],
+        tmp_path,
+        {"cajas_musicales": tmp_path / "empty"},
+        VERSION,
+        jobs=2,
+        log=lambda _: None,
+    )
+    assert len(report.errors) == 15
+    assert not (tmp_path / "catalog" / "current.json").exists()
+
+
 def test_glb_alone_is_deterministic(tmp_path: Path) -> None:
     a, b = tmp_path / "a.glb", tmp_path / "b.glb"
     write_glb(two_part_model(), a)

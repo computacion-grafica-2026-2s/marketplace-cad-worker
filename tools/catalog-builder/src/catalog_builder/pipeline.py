@@ -37,8 +37,8 @@ from catalog_builder.verify import verify
 from catalog_builder.views import VIEWS
 
 DEFAULT_TOLERANCE = 0.1  # mm, chordal deflection of the tessellation
-MAX_PDF_BYTES = int(3.5 * 1024 * 1024)  # contract: each PDF < 3.5 MB (it is attached to an email)
-GLB_TARGET_BYTES = 3 * 1024 * 1024  # contract: GLB target < 3 MB (reported, not enforced)
+MAX_PDF_BYTES = 3_500_000  # contract: each PDF < 3.5 MB = 3,500,000 bytes (it is attached to an email)
+GLB_TARGET_BYTES = 3_000_000  # contract: GLB target < 3 MB (reported, not enforced)
 
 
 @dataclass(frozen=True)
@@ -187,6 +187,8 @@ def build_catalog(
     """Build all combinations of the groups. Writes the manifest and `current.json` only if nothing failed."""
     started = time.perf_counter()
     report = BuildReport(version=version, out=out)
+    # A pointer left by an earlier build must never survive a build that fails (`upload` would publish it).
+    (out / CURRENT_POINTER).unlink(missing_ok=True)
     tasks: list[tuple[str, str, str | None]] = []
     for name in group_names:
         src = sources.get(name)

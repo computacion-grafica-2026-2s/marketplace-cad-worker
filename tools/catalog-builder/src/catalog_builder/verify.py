@@ -76,7 +76,7 @@ def parse_u3d(data: bytes) -> dict[str, Any]:
 
 def verify(
     pdf_path: Path,
-    max_bytes: int = int(3.5 * 1024 * 1024),
+    max_bytes: int = 3_500_000,
     expected_parts: Sequence[str] | None = None,
     expected_triangles: int | None = None,
 ) -> dict[str, Any]:
