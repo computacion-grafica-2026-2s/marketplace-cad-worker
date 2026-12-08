@@ -16,7 +16,11 @@ dependencies = [
     "jsonschema==4.26.0",
     "boto3==1.43.0",
     "psutil==7.2.2",
+    "exterior-models",
 ]
+
+[tool.uv.sources]
+exterior-models = { path = "../model-generators/exterior" }
 
 [dependency-groups]
 dev = [
@@ -60,7 +64,7 @@ mypy_path = "src"
 
 # OCP, VTK and friends ship incomplete or no type information: treat them as Any.
 [[tool.mypy.overrides]]
-module = ["OCP.*", "vtk.*", "scipy.*", "trimesh", "pygltflib", "moto.*"]
+module = ["exterior_models", "exterior_models.*", "OCP.*", "vtk.*", "scipy.*", "trimesh", "pygltflib", "moto.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
 

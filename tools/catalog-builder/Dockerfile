@@ -1,7 +1,7 @@
 # catalog-builder image: Python 3.13 (uv) + IDTFConverter (U3D) + Mesa for the off-screen poster render.
-# Build context: tools/catalog-builder
-#   docker build -t catalog-builder tools/catalog-builder                    # production image
-#   docker build --target test -t catalog-builder:test tools/catalog-builder # image with dev tools and tests
+# Build context: tools/ (the image also needs tools/model-generators/exterior, a path dependency)
+#   docker build -f tools/catalog-builder/Dockerfile -t catalog-builder tools                    # production image
+#   docker build -f tools/catalog-builder/Dockerfile --target test -t catalog-builder:test tools # dev tools and tests
 #   docker run --rm -e CATALOG_GIT_SHA=$(git rev-parse --short=7 HEAD) --user "$(id -u):$(id -g)" \
 #       -v "$PWD/out:/out" catalog-builder build --group demo --out /out
 #
@@ -17,7 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates git cmake g++ make zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
-COPY native/build.sh native/build.sh
+COPY catalog-builder/native/build.sh native/build.sh
 RUN PREFIX=/opt/u3d native/build.sh
 
 # ---- Stage 2: runtime base (system libraries, converter, Python environment without the project) ---
@@ -38,25 +38,28 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/python \
     UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1 \
     CATALOG_IDTF_CONVERTER=/opt/u3d/bin/IDTFConverter \
-    PATH=/app/.venv/bin:$PATH
-WORKDIR /app
-COPY pyproject.toml uv.lock .python-version ./
+    PATH=/work/catalog-builder/.venv/bin:$PATH
+# The layout mirrors the repository: pyproject.toml refers to ../model-generators/exterior.
+WORKDIR /work/catalog-builder
+COPY model-generators/exterior/pyproject.toml ../model-generators/exterior/pyproject.toml
+COPY model-generators/exterior/src ../model-generators/exterior/src
+COPY catalog-builder/pyproject.toml catalog-builder/uv.lock catalog-builder/.python-version ./
 RUN uv sync --frozen --no-dev --no-install-project --python 3.13
 
 # ---- Stage 3: test image (dev tools + tests); used by CI ------------------------------------------
 FROM base AS test
 RUN uv sync --frozen --no-install-project --python 3.13
-COPY src src
-COPY schemas schemas
-COPY tests tests
+COPY catalog-builder/src src
+COPY catalog-builder/schemas schemas
+COPY catalog-builder/tests tests
 RUN uv sync --frozen
 # --user in `docker run` works because the environment and Python live in world-readable paths.
 CMD ["pytest"]
 
 # ---- Stage 4: production image (default target) ----------------------------------------------------
 FROM base AS runtime
-COPY src src
-COPY schemas schemas
+COPY catalog-builder/src src
+COPY catalog-builder/schemas schemas
 RUN uv sync --frozen --no-dev
 ENTRYPOINT ["catalog-builder"]
 CMD ["--help"]

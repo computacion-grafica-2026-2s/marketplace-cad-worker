@@ -14,11 +14,13 @@ from catalog_builder.groups.base import (
 )
 from catalog_builder.groups.cajas_musicales import CajasMusicalesGroup
 from catalog_builder.groups.demo import DemoGroup
+from catalog_builder.groups.muebles_exterior import MueblesExteriorGroup
 
 # One line per group. Each entry is a class (or any callable) with `group`, `template_id` and a
 # constructor that takes the sources directory (None when the group needs no source files).
 GROUPS: Sequence[GroupFactory] = [
     CajasMusicalesGroup,
+    MueblesExteriorGroup,
     DemoGroup,
 ]
 

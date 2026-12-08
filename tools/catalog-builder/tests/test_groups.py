@@ -39,12 +39,15 @@ def _built(children: list[Box], labels: Mapping[str, str]) -> BuiltModel:
 
 def test_registry_is_consistent() -> None:
     names = group_names()
-    assert names == ["cajas_musicales", "demo"]
+    assert names == ["cajas_musicales", "muebles_exterior", "demo"]
     for factory in GROUPS:
         group = factory(None)
         assert group.group and group.template_id
         validate_combinations(group)
-    assert resolve_group_names("all") == ["cajas_musicales"]  # demo never goes into production
+    assert resolve_group_names("all") == [
+        "cajas_musicales",
+        "muebles_exterior",
+    ]  # demo never goes into production
     assert resolve_group_names("demo,cajas_musicales") == ["demo", "cajas_musicales"]
     with pytest.raises(ValueError, match="unknown group"):
         resolve_group_names("exterior")

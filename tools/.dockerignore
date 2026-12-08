@@ -1,0 +1,16 @@
+# Build context of tools/catalog-builder/Dockerfile (the context is tools/)
+**/.venv
+**/out
+**/__pycache__
+**/.ruff_cache
+**/.mypy_cache
+**/.pytest_cache
+catalog-builder/native/src
+catalog-builder/native/build
+catalog-builder/native/install
+model-generators/exterior/tests
+model-generators/exterior/scripts
+**/*.step
+**/*.stp
+**/*.pdf
+**/*.glb
