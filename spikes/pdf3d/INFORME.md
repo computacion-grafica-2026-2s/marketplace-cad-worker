@@ -16,8 +16,9 @@ Se construyeron y midieron dos caminos completos que comparten todo salvo el for
 Los dos generan PDF válidos para las 15 cajas y la mesa procedural, todos por debajo de 3,5 MB con
 mucho margen: Llamas Grande, el caso más pesado, ocupa 271 KB (U3D) o 574 KB (PRC) con tolerancia de
 0,1 mm, y como máximo 833 KB / 1,6 MB con la tolerancia más fina probada (0,01 mm). Todo es software
-libre con licencias permisivas o LGPL. **No se pudo abrir Acrobat**: la estructura del PDF se verificó
-con herramientas independientes, pero la visualización real queda pendiente de la lista de la sección 8.
+libre con licencias permisivas o LGPL. **Durante el spike no se pudo abrir Acrobat**: la estructura del PDF
+se verificó con herramientas independientes. Después, una persona del equipo abrió los PDF en Acrobat Reader
+y confirmó que el 3D funciona (sección 8.1); la decisión final entre U3D y PRC está en la sección 11.2.
 
 ## 2. Entorno de prueba
 
@@ -346,16 +347,33 @@ Para cada uno de los 6 archivos, marcar sí o no:
 
 Resultado esperado para aprobar un camino: pasos 2 a 9 en "sí" en los tres modelos.
 
+### 8.1 Resultado de la verificación manual (informada por el equipo)
+
+Una persona del equipo abrió los PDF generados (U3D y PRC) en la última versión de Adobe Acrobat Reader
+disponible. El número exacto de versión y el sistema operativo no se anotaron. Lo que informó:
+
+| Punto | Resultado |
+| --- | --- |
+| Apertura | Apareció la barra amarilla de contenido 3D desactivado (paso 1). Confirma el riesgo de la sección 9. |
+| Modelo 3D | Funciona: se muestra y se puede explorar. |
+| Vistas | Funcionan todas las vistas con nombre (Isometrica, Frontal, Superior, Lateral). |
+| Piezas | Se ven las piezas con sus nombres (árbol de modelo). |
+| U3D contra PRC (paso 10) | Todos los archivos se ven iguales. No se anotó ninguna diferencia de sombreado. |
+
+Esto cubre en lo esencial los pasos 1 a 10 de la lista. **No se informó** el resultado de los pasos 11 a 14
+(página 2, navegadores, impresión y adjunto de correo descargado). Los puntos de detalle (orientación exacta
+de cada vista, colores de cada pieza, ocultar y mostrar piezas, ranuras de Llamas al acercar) no se
+registraron uno por uno; este registro se basa en el resumen del equipo, no en la lista marcada paso a paso.
+
 ## 9. Riesgos y limitaciones
 
-- **No se abrió Acrobat.** No está verificado que Acrobat dibuje bien los archivos, que la orientación de
-  las vistas sea la correcta, que la iluminación `/CAD` se vea bien ni que el PRC sin normales se sombree
-  como se espera. La matemática de cámara es la de media9 y el póster usa la misma cámara, pero solo
-  la lista de la sección 8 lo confirma.
+- **Verificación en Acrobat limitada a una persona y una versión.** El equipo confirmó que el 3D, las vistas
+  y el árbol de piezas funcionan y que U3D y PRC se ven iguales (sección 8.1). Quedan sin registrar los
+  pasos 11 a 14 de la lista y la comprobación en otras versiones de Acrobat o en macOS.
 - **Acrobat desactiva el 3D por defecto.** Adobe documenta que la reproducción de 3D está apagada por
   defecto por motivos de seguridad y que el usuario ve una barra amarilla para confiar en el documento
-  ([Adobe](https://helpx.adobe.com/ca/acrobat/current/enable-3d-content-pdf.chromeless.html)). Ninguna
-  herramienta lo evita. Por eso la página 1 lo explica, el póster muestra el modelo igual y conviene
+  ([Adobe](https://helpx.adobe.com/ca/acrobat/current/enable-3d-content-pdf.chromeless.html)). **Confirmado
+  en la verificación manual: la barra apareció.** Ninguna herramienta lo evita. Por eso la página 1 lo explica, el póster muestra el modelo igual y conviene
   mencionarlo en el texto del correo. Es un riesgo de producto: si Adobe retira el 3D, el PDF queda en
   la imagen.
 - **Solo Acrobat de escritorio** muestra el 3D. Navegadores, móviles y Vista Previa muestran el póster.
@@ -444,13 +462,16 @@ Justificación breve:
 ### 11.2 Camino recomendado
 
 **Camino A: STEP o build123d → OCP → U3D con `IDTFConverter` → PDF con pikepdf**, con tolerancia de
-0,05 a 0,1 mm, normales incluidas y sin decimación. Mantener el camino B detrás del mismo parámetro
-`-f prc`: comparte el 90 % del código y es el plan de respaldo si Acrobat muestra problemas con el U3D
-(paso 10 de la lista).
+0,05 a 0,1 mm, normales incluidas y sin decimación. El camino B (`-f prc`) comparte el 90 % del código y
+queda como respaldo.
+
+**Decisión tras la verificación manual:** en Acrobat Reader los PDF U3D y PRC se ven iguales (sección 8.1),
+así que se elige **U3D**: pesa la mitad, evita la licencia LGPL del escritor PRC y no necesita el binario
+`mesh2prc`. PRC solo se retomaría si una versión futura de Acrobat mostrara problemas con U3D.
 
 Siguientes pasos sugeridos, fuera de este spike:
 
-1. Pasar la lista de la sección 8 en Acrobat Reader (Windows) y decidir entre U3D y PRC.
+1. ~~Pasar la lista de la sección 8 en Acrobat Reader y decidir entre U3D y PRC.~~ Hecho (sección 8.1); se elige U3D.
 2. Mover el código a un módulo del worker (lote fuera de línea), con un proceso por lote y subida a S3.
 3. Portar el macro de exterior (sección 10) y añadir muebles de interior sobre el mismo frente.
 4. Pedir a quien diseña los chasis de drones STEP AP214/AP242 con colores y nombres, y probar ensamblajes
@@ -458,8 +479,9 @@ Siguientes pasos sugeridos, fuera de este spike:
 
 ## 12. Qué no se pudo medir o verificar
 
-- La visualización en Acrobat Reader (sección 8): orientación, colores, ocultar piezas, sombreado.
-- La conducta de Acrobat con la barra de confianza al abrir un adjunto descargado.
+- Los pasos 11 a 14 de la lista de Acrobat (página 2, navegadores, impresión, adjunto descargado) y el
+  detalle paso a paso de los pasos 3 a 9; la verificación manual (sección 8.1) fue un resumen del equipo.
+- Otras versiones de Acrobat Reader y macOS.
 - El tamaño y la calidad con HOOPS Publish, Aspose, media9, PyMeshLab y Open3D (no instalados).
 - macOS como máquina de generación y Acrobat en macOS.
 - Que el correo con Brevo acepte el adjunto (no se tocó el backend ni se envió correo).
@@ -474,5 +496,5 @@ Siguientes pasos sugeridos, fuera de este spike:
 6. La decimación no hace falta y deforma el borde de la caja desde el 50 %; la tolerancia de teselado basta.
 7. Las 15 cajas y la mesa se generan en unos 2 minutos en serie, con menos de 0,9 GB de RAM por proceso.
 8. Portar el macro de exterior: unos 5 días (4 a 7); la sombrilla (marcos y dos estados) se lleva 2 días.
-9. Riesgos: no se abrió Acrobat (falta la lista de la sección 8), Acrobat desactiva el 3D por defecto y pide confiar en el documento, y el conversor U3D es código antiguo que necesita la locale `en_US.UTF-8`.
-10. Siguiente paso: pasar la lista en Acrobat Reader y, con el resultado, elegir U3D o PRC e integrar el lote en el worker.
+9. Verificado en Acrobat Reader por el equipo: el 3D, las vistas y el árbol de piezas funcionan, y U3D y PRC se ven iguales; se elige U3D. Acrobat muestra la barra amarilla de confianza (confirmado), y el conversor U3D es código antiguo que necesita la locale `en_US.UTF-8`.
+10. Siguiente paso: integrar el lote en una herramienta separada del worker y portar el macro de exterior.
