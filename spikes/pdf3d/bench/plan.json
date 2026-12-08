@@ -1,0 +1,1225 @@
+{
+ "inputs": {
+  "Abanico_Pequena": "${PLANOS}/cajas_musicales/Caja_v2_Abanico_Pequena_110x80x65.step",
+  "Abanico_Mediana": "${PLANOS}/cajas_musicales/Caja_v2_Abanico_Mediana_150x110x85.step",
+  "Abanico_Grande": "${PLANOS}/cajas_musicales/Caja_v2_Abanico_Grande_200x140x105.step",
+  "Floral_Pequena": "${PLANOS}/cajas_musicales/Caja_v2_Floral_Pequena_110x80x65.step",
+  "Floral_Mediana": "${PLANOS}/cajas_musicales/Caja_v2_Floral_Mediana_150x110x85.step",
+  "Floral_Grande": "${PLANOS}/cajas_musicales/Caja_v2_Floral_Grande_200x140x105.step",
+  "Llamas_Pequena": "${PLANOS}/cajas_musicales/Caja_v2_Llamas_Pequena_110x80x65.step",
+  "Llamas_Mediana": "${PLANOS}/cajas_musicales/Caja_v2_Llamas_Mediana_150x110x85.step",
+  "Llamas_Grande": "${PLANOS}/cajas_musicales/Caja_v2_Llamas_Grande_200x140x105.step",
+  "Mandala_Pequena": "${PLANOS}/cajas_musicales/Caja_v2_Mandala_Pequena_110x80x65.step",
+  "Mandala_Mediana": "${PLANOS}/cajas_musicales/Caja_v2_Mandala_Mediana_150x110x85.step",
+  "Mandala_Grande": "${PLANOS}/cajas_musicales/Caja_v2_Mandala_Grande_200x140x105.step",
+  "Rombos_Pequena": "${PLANOS}/cajas_musicales/Caja_v2_Rombos_Pequena_110x80x65.step",
+  "Rombos_Mediana": "${PLANOS}/cajas_musicales/Caja_v2_Rombos_Mediana_150x110x85.step",
+  "Rombos_Grande": "${PLANOS}/cajas_musicales/Caja_v2_Rombos_Grande_200x140x105.step",
+  "mesa6": "table:6"
+ },
+ "runs": [
+  {
+   "id": "A_Mandala_Pequena_u3d",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": true
+  },
+  {
+   "id": "A_Mandala_Pequena_prc",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": true
+  },
+  {
+   "id": "A_Llamas_Grande_u3d",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": true
+  },
+  {
+   "id": "A_Llamas_Grande_prc",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": true
+  },
+  {
+   "id": "A_mesa6_u3d",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": true
+  },
+  {
+   "id": "A_mesa6_prc",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": true
+  },
+  {
+   "id": "B_Llamas_Grande_u3d_t0.01",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.01"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Llamas_Grande_prc_t0.01",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.01"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Llamas_Grande_u3d_t0.02",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.02"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Llamas_Grande_prc_t0.02",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.02"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Llamas_Grande_u3d_t0.05",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.05"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Llamas_Grande_prc_t0.05",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.05"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Llamas_Grande_u3d_t0.1",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Llamas_Grande_prc_t0.1",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Llamas_Grande_u3d_t0.2",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.2"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Llamas_Grande_prc_t0.2",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.2"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Llamas_Grande_u3d_t0.5",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.5"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Llamas_Grande_prc_t0.5",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.5"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Llamas_Grande_u3d_t1.0",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "1.0"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Llamas_Grande_prc_t1.0",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "1.0"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Mandala_Pequena_u3d_t0.01",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.01"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Mandala_Pequena_prc_t0.01",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.01"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Mandala_Pequena_u3d_t0.02",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.02"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Mandala_Pequena_prc_t0.02",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.02"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Mandala_Pequena_u3d_t0.05",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.05"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Mandala_Pequena_prc_t0.05",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.05"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Mandala_Pequena_u3d_t0.1",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Mandala_Pequena_prc_t0.1",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Mandala_Pequena_u3d_t0.2",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.2"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Mandala_Pequena_prc_t0.2",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.2"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Mandala_Pequena_u3d_t0.5",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.5"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Mandala_Pequena_prc_t0.5",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.5"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Mandala_Pequena_u3d_t1.0",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "1.0"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_Mandala_Pequena_prc_t1.0",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "1.0"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_mesa6_u3d_t0.01",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.01"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_mesa6_prc_t0.01",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.01"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_mesa6_u3d_t0.02",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.02"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_mesa6_prc_t0.02",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.02"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_mesa6_u3d_t0.05",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.05"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_mesa6_prc_t0.05",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.05"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_mesa6_u3d_t0.1",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_mesa6_prc_t0.1",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_mesa6_u3d_t0.2",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.2"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_mesa6_prc_t0.2",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.2"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_mesa6_u3d_t0.5",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.5"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_mesa6_prc_t0.5",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.5"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_mesa6_u3d_t1.0",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "1.0"
+   ],
+   "keep": false
+  },
+  {
+   "id": "B_mesa6_prc_t1.0",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "1.0"
+   ],
+   "keep": false
+  },
+  {
+   "id": "C_Llamas_Grande_u3d_t0.05_r0.0",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.05",
+    "--reduce",
+    "0.0"
+   ],
+   "keep": false
+  },
+  {
+   "id": "C_Llamas_Grande_prc_t0.05_r0.0",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.05",
+    "--reduce",
+    "0.0"
+   ],
+   "keep": false
+  },
+  {
+   "id": "C_Llamas_Grande_u3d_t0.05_r0.5",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.05",
+    "--reduce",
+    "0.5"
+   ],
+   "keep": false
+  },
+  {
+   "id": "C_Llamas_Grande_prc_t0.05_r0.5",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.05",
+    "--reduce",
+    "0.5"
+   ],
+   "keep": false
+  },
+  {
+   "id": "C_Llamas_Grande_u3d_t0.05_r0.75",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.05",
+    "--reduce",
+    "0.75"
+   ],
+   "keep": false
+  },
+  {
+   "id": "C_Llamas_Grande_prc_t0.05_r0.75",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.05",
+    "--reduce",
+    "0.75"
+   ],
+   "keep": false
+  },
+  {
+   "id": "C_Llamas_Grande_u3d_t0.05_r0.9",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.05",
+    "--reduce",
+    "0.9"
+   ],
+   "keep": false
+  },
+  {
+   "id": "C_Llamas_Grande_prc_t0.05_r0.9",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.05",
+    "--reduce",
+    "0.9"
+   ],
+   "keep": false
+  },
+  {
+   "id": "D_prc_normals_double",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--tol",
+    "0.01"
+   ],
+   "keep": false
+  },
+  {
+   "id": "D_prc_nonormals_double",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--tol",
+    "0.01"
+   ],
+   "keep": false
+  },
+  {
+   "id": "D_prc_nonormals_q0.001",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.01"
+   ],
+   "keep": false
+  },
+  {
+   "id": "D_prc_nonormals_q0.01",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.01",
+    "--tol",
+    "0.01"
+   ],
+   "keep": false
+  },
+  {
+   "id": "D_u3d_normals_pq1000",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.01"
+   ],
+   "keep": false
+  },
+  {
+   "id": "D_u3d_nonormals_pq1000",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--no-normals",
+    "--tol",
+    "0.01"
+   ],
+   "keep": false
+  },
+  {
+   "id": "D_u3d_normals_pq500",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--pq",
+    "500",
+    "--tol",
+    "0.01"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Abanico_Pequena_u3d",
+   "input": "Abanico_Pequena",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Abanico_Pequena_prc",
+   "input": "Abanico_Pequena",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Abanico_Mediana_u3d",
+   "input": "Abanico_Mediana",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Abanico_Mediana_prc",
+   "input": "Abanico_Mediana",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Abanico_Grande_u3d",
+   "input": "Abanico_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Abanico_Grande_prc",
+   "input": "Abanico_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Floral_Pequena_u3d",
+   "input": "Floral_Pequena",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Floral_Pequena_prc",
+   "input": "Floral_Pequena",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Floral_Mediana_u3d",
+   "input": "Floral_Mediana",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Floral_Mediana_prc",
+   "input": "Floral_Mediana",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Floral_Grande_u3d",
+   "input": "Floral_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Floral_Grande_prc",
+   "input": "Floral_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Llamas_Pequena_u3d",
+   "input": "Llamas_Pequena",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Llamas_Pequena_prc",
+   "input": "Llamas_Pequena",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Llamas_Mediana_u3d",
+   "input": "Llamas_Mediana",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Llamas_Mediana_prc",
+   "input": "Llamas_Mediana",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Llamas_Grande_u3d",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Llamas_Grande_prc",
+   "input": "Llamas_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Mandala_Pequena_u3d",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Mandala_Pequena_prc",
+   "input": "Mandala_Pequena",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Mandala_Mediana_u3d",
+   "input": "Mandala_Mediana",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Mandala_Mediana_prc",
+   "input": "Mandala_Mediana",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Mandala_Grande_u3d",
+   "input": "Mandala_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Mandala_Grande_prc",
+   "input": "Mandala_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Rombos_Pequena_u3d",
+   "input": "Rombos_Pequena",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Rombos_Pequena_prc",
+   "input": "Rombos_Pequena",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Rombos_Mediana_u3d",
+   "input": "Rombos_Mediana",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Rombos_Mediana_prc",
+   "input": "Rombos_Mediana",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Rombos_Grande_u3d",
+   "input": "Rombos_Grande",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_Rombos_Grande_prc",
+   "input": "Rombos_Grande",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_mesa6_u3d",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "u3d",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  },
+  {
+   "id": "E_mesa6_prc",
+   "input": "mesa6",
+   "args": [
+    "-f",
+    "prc",
+    "--no-normals",
+    "--quantum",
+    "0.001",
+    "--tol",
+    "0.1"
+   ],
+   "keep": false
+  }
+ ]
+}
