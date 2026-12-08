@@ -38,7 +38,8 @@ def test_glb_nodes_colors_triangles_and_hierarchy(tmp_path: Path) -> None:
     assert size == path.stat().st_size < 10_000
 
     gltf = GLTF2.load_binary(str(path))
-    assert gltf.asset.extras["units"] == "mm"
+    assert gltf.asset.extras["units"] == "m"
+    assert gltf.asset.extras["source_units"] == "mm"
     names = {n.name for n in gltf.nodes}
     assert names == {"Base", "Tapa", "Perilla", "Conjunto"}
     scene_nodes = [gltf.nodes[i].name for i in gltf.scenes[0].nodes]
@@ -66,10 +67,12 @@ def test_glb_is_y_up_and_readable_by_trimesh(tmp_path: Path) -> None:
     colours = {n: g.visual.material.baseColorFactor.tolist() for n, g in scene.geometry.items()}
     assert colours["Base"] == [51, 102, 153, 255]
     assert sum(len(g.faces) for g in scene.geometry.values()) == 36
-    # the CAD model spans z in [0, 10] for Base; in glTF that is the Y axis
+    # the CAD cube spans [0, 10] mm in x, y and z; in glTF it is metres and Y is up:
+    # x -> x, z -> y, -y -> z, all times 0.001
     base = scene.geometry["Base"]
-    assert base.bounds[:, 1].tolist() == pytest.approx([0.0, 10.0])
-    assert base.bounds[:, 2].tolist() == pytest.approx([-10.0, 0.0])
+    assert base.bounds[:, 0].tolist() == pytest.approx([0.0, 0.010])
+    assert base.bounds[:, 1].tolist() == pytest.approx([0.0, 0.010])
+    assert base.bounds[:, 2].tolist() == pytest.approx([-0.010, 0.0])
     assert np.allclose(np.linalg.norm(base.vertex_normals, axis=1), 1.0, atol=1e-3)
 
 
@@ -81,3 +84,28 @@ def test_glb_uses_16_bit_indices_for_small_meshes(tmp_path: Path) -> None:
     gltf = GLTF2.load_binary(str(path))
     assert gltf.accessors[2].componentType == 5123  # UNSIGNED_SHORT
     assert gltf.materials[0].alphaMode == "BLEND"
+
+
+def test_glb_is_in_metres_with_matching_accessor_bounds(tmp_path: Path) -> None:
+    """Whole-model bounding box in metres, and POSITION min/max equal to the real data."""
+    model = two_part_model()  # cubes of 10 mm shifted 0, 20 and 40 mm along x, y and z
+    path = tmp_path / "m.glb"
+    write_glb(model, path)
+    scene = trimesh.load(str(path))
+    low, high = scene.bounds
+    # CAD box: x in [0, 50], y in [0, 50], z in [0, 50] mm; glTF: (x, z, -y) * 0.001
+    assert low.tolist() == pytest.approx([0.0, 0.0, -0.050])
+    assert high.tolist() == pytest.approx([0.050, 0.050, 0.0])
+    gltf = GLTF2.load_binary(str(path))
+    for mesh in gltf.meshes:
+        accessor = gltf.accessors[mesh.primitives[0].attributes.POSITION]
+        geometry = scene.geometry[mesh.name]
+        assert accessor.min == pytest.approx(geometry.bounds[0].tolist(), abs=1e-7)
+        assert accessor.max == pytest.approx(geometry.bounds[1].tolist(), abs=1e-7)
+    # normals stay unit vectors (they are not scaled)
+    assert all(
+        np.allclose(np.linalg.norm(g.vertex_normals, axis=1), 1.0, atol=1e-3) for g in scene.geometry.values()
+    )
+    summary = glb_summary(path)
+    assert summary["units"] == "m"
+    assert summary["bbox"][1] == pytest.approx([0.050, 0.050, 0.0])

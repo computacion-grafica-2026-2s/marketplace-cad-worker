@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from PIL import Image
 from pygltflib import GLTF2
 
@@ -16,6 +17,9 @@ from catalog_builder.pipeline import GLB_TARGET_BYTES, MAX_PDF_BYTES
 from catalog_builder.verify import verify
 
 TRIANGLES_MODE = 4
+# Sanity range for the largest GLB dimension in metres: catches a model written in millimetres.
+MIN_SPAN_M = 0.005
+MAX_SPAN_M = 50.0
 
 
 @dataclass
@@ -37,6 +41,8 @@ def glb_summary(path: Path) -> dict[str, Any]:
     parts: dict[str, dict[str, Any]] = {}
     depth = 0
     triangles = 0
+    lows: list[list[float]] = []
+    highs: list[list[float]] = []
 
     def walk(index: int, level: int) -> None:
         nonlocal depth, triangles
@@ -52,6 +58,9 @@ def glb_summary(path: Path) -> dict[str, Any]:
             for prim in mesh.primitives:
                 if prim.mode not in (None, TRIANGLES_MODE) or prim.indices is None:
                     continue
+                position = gltf.accessors[prim.attributes.POSITION]
+                lows.append(list(position.min or []))
+                highs.append(list(position.max or []))
                 tris += gltf.accessors[prim.indices].count // 3
                 has_normals = has_normals and prim.attributes.NORMAL is not None
                 if prim.material is not None:
@@ -62,7 +71,17 @@ def glb_summary(path: Path) -> dict[str, Any]:
 
     for root in scene.nodes:
         walk(root, 1)
-    return {"parts": parts, "depth": depth, "triangles": triangles}
+    # Bounding box in glTF units (metres), from the POSITION accessor min/max (the writer sets them).
+    bbox = (np.min(lows, axis=0).tolist(), np.max(highs, axis=0).tolist()) if lows else None
+    extras = gltf.asset.extras or {}
+    return {
+        "parts": parts,
+        "depth": depth,
+        "triangles": triangles,
+        "bbox": bbox,
+        "units": extras.get("units"),
+        "source_units": extras.get("source_units"),
+    }
 
 
 def verify_catalog(out: Path) -> CheckResult:
@@ -125,6 +144,14 @@ def verify_catalog(out: Path) -> CheckResult:
             res.problems.append(
                 f"{name}: GLB has {glb['triangles']} triangles, manifest {model['triangles']}"
             )
+        if glb["units"] != "m" or glb["source_units"] != "mm":
+            res.problems.append(f"{name}: GLB asset.extras must state units 'm' and source_units 'mm'")
+        if glb["bbox"] is not None:
+            span = max(h - lo for lo, h in zip(*glb["bbox"], strict=True))
+            if not MIN_SPAN_M <= span <= MAX_SPAN_M:
+                res.problems.append(
+                    f"{name}: GLB largest dimension is {span:g} m, outside the plausible range"
+                )
         if glb["depth"] > 2:
             res.problems.append(f"{name}: GLB hierarchy deeper than two levels")
         if not all(p["normals"] and p["color"] for p in glb["parts"].values()):

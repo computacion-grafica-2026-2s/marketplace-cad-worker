@@ -9,9 +9,10 @@ the GLB could differ from the PDF. Here both artefacts come from the very same t
 Conventions:
 - One node per part, named exactly like the part (also the U3D node name). Parts that belong to a
   sub-assembly are children of a group node. The scene holds at most two levels: group > part.
-- Units stay in millimetres (`asset.extras.units`); glTF viewers treat one unit as one metre, so the
-  viewer must scale (a Three.js viewer fits the camera to the bounding box anyway).
-- CAD models are Z-up and glTF is Y-up: vertices and normals are rotated (x, y, z) -> (x, z, -y), a
+- Units are metres, as glTF 2.0 requires: POSITION and its accessor min/max are the CAD millimetre value times
+  0.001 (`MM_TO_M`). Normals are unit vectors and are not scaled. `asset.extras` records `units = "m"` and
+  `source_units = "mm"`.
+- CAD models are Z-up and glTF is Y-up: a CAD point (x, y, z) becomes (x, z, -y) * 0.001 (normals: (nx, nz, -ny)), a
   proper rotation, so winding is preserved and the model stands upright.
 - Material: PBR metallic-roughness with the part colour as `baseColorFactor` (metallic 0, roughness 0.7).
 - No Draco or meshopt compression: any viewer loads the file without extra decoders.
@@ -47,6 +48,7 @@ from pygltflib import SCALAR as SCALAR_TYPE
 from catalog_builder.mesh import Model, Part
 
 GENERATOR = "catalog-builder"
+MM_TO_M = 0.001  # CAD millimetres -> glTF metres
 
 
 def _to_y_up(arr: np.ndarray) -> np.ndarray:
@@ -73,7 +75,7 @@ class _Blob:
 
 
 def _part_mesh(part: Part, blob: _Blob, accessors: list[Accessor], material: int) -> Mesh:
-    verts = _to_y_up(part.vertices).astype(np.float32)
+    verts = (_to_y_up(part.vertices) * MM_TO_M).astype(np.float32)
     attrs = Attributes()
     accessors.append(
         Accessor(
@@ -151,7 +153,12 @@ def write_glb(model: Model, path: Path) -> int:
         asset=Asset(
             version="2.0",
             generator=GENERATOR,
-            extras={"units": "mm", "model": model.name, "up_axis": "Y (CAD Z-up rotated)"},
+            extras={
+                "units": "m",
+                "source_units": "mm",
+                "model": model.name,
+                "up_axis": "Y (CAD Z-up rotated)",
+            },
         ),
         scene=0,
         scenes=[Scene(name=model.name, nodes=scene_roots)],
