@@ -3,35 +3,47 @@ on:
   pull_request:
     paths:
       - "tools/catalog-builder/**"
+      - "tools/model-generators/exterior/**"
+      - "tools/.dockerignore"
       - ".github/workflows/catalog-ci.yml"
   push:
     branches: [main]
     paths:
       - "tools/catalog-builder/**"
+      - "tools/model-generators/exterior/**"
+      - "tools/.dockerignore"
       - ".github/workflows/catalog-ci.yml"
+# No secrets are used here and the token can only read the repository.
 permissions:
   contents: read
+concurrency:
+  group: catalog-ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   catalog-builder:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: tools/catalog-builder
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - name: Build the test image (compiles IDTFConverter, installs the locked environment)
-        uses: docker/build-push-action@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          context: tools/catalog-builder
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      # The build context is tools/ because the image also installs tools/model-generators/exterior.
+      # Layer cache: the stage that compiles IDTFConverter and the locked Python environment rarely change.
+      - name: Build the test image (compiles IDTFConverter, installs the locked environment)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: tools
+          file: tools/catalog-builder/Dockerfile
           target: test
           load: true
           tags: catalog-builder:test
+          provenance: false
           cache-from: type=gha,scope=catalog-builder
           cache-to: type=gha,scope=catalog-builder,mode=max
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
       - name: Lock file is up to date with pyproject.toml
+        working-directory: tools/catalog-builder
         run: uv lock --check
       - name: Ruff (lint)
         run: docker run --rm catalog-builder:test ruff check .
@@ -39,14 +51,17 @@ jobs:
         run: docker run --rm catalog-builder:test ruff format --check .
       - name: Mypy
         run: docker run --rm catalog-builder:test mypy
-      - name: Tests (no network, no STEP; includes the demo group end to end with upload to a simulated S3)
-        run: docker run --rm catalog-builder:test pytest -v
+      - name: Tests (no network, no STEP; demo and three real exterior combinations end to end, S3 simulated)
+        run: docker run --rm catalog-builder:test pytest -v --durations=10
+      # The production image shares every layer with the test image except the last ones: cheap with the cache.
       - name: Build the production image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
-          context: tools/catalog-builder
+          context: tools
+          file: tools/catalog-builder/Dockerfile
           load: true
           tags: catalog-builder:ci
+          provenance: false
           cache-from: type=gha,scope=catalog-builder
       - name: The production image lists the groups
         run: docker run --rm catalog-builder:ci list --group all
