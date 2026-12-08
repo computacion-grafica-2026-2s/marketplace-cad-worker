@@ -1,0 +1,77 @@
+name: Catalog
+# Manual job: builds the image, generates the catalogue of 3D models and uploads it to the S3 bucket.
+# Needs the repository secrets S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_REGION.
+# The source files (STEP) are downloaded from sources/<group>/ in the same bucket.
+on:
+  workflow_dispatch:
+    inputs:
+      groups:
+        description: "Groups to build: `all` or a comma-separated list (e.g. cajas_musicales)"
+        required: true
+        default: all
+        type: string
+      version:
+        description: "Fixed version YYYYMMDDTHHMMSSZ-<sha7> (empty: current UTC time and commit sha)"
+        required: false
+        default: ""
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: catalog-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # Inputs go through the environment, never interpolated into shell code.
+      INPUT_GROUPS: ${{ inputs.groups }}
+      INPUT_VERSION: ${{ inputs.version }}
+      S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+      S3_BUCKET: ${{ secrets.S3_BUCKET }}
+      S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+      S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+      S3_REGION: ${{ secrets.S3_REGION }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate the inputs
+        run: |
+          set -eu
+          printf '%s' "$INPUT_GROUPS" | grep -Eq '^(all|[a-z][a-z0-9_]*(,[a-z][a-z0-9_]*)*)$' \
+            || { echo "invalid 'groups' input"; exit 1; }
+          if [ -n "$INPUT_VERSION" ]; then
+            printf '%s' "$INPUT_VERSION" | grep -Eq '^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}$' \
+              || { echo "invalid 'version' input"; exit 1; }
+          fi
+          for name in S3_ENDPOINT S3_BUCKET S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY S3_REGION; do
+            eval "value=\${$name}"
+            [ -n "$value" ] || { echo "missing secret $name"; exit 1; }
+          done
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the image
+        uses: docker/build-push-action@v6
+        with:
+          context: tools/catalog-builder
+          load: true
+          tags: catalog-builder:publish
+          cache-from: type=gha,scope=catalog-builder
+      - name: Build the catalogue (sources downloaded from the bucket)
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/out"
+          version_args=""
+          if [ -n "$INPUT_VERSION" ]; then version_args="--version $INPUT_VERSION"; fi
+          # shellcheck disable=SC2086
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e CATALOG_GIT_SHA="${GITHUB_SHA::7}" \
+            -e S3_ENDPOINT -e S3_BUCKET -e S3_ACCESS_KEY_ID -e S3_SECRET_ACCESS_KEY -e S3_REGION \
+            -v "$RUNNER_TEMP/out:/out" catalog-builder:publish \
+            build --group "$INPUT_GROUPS" --out /out --sources s3:// $version_args
+      - name: Verify the output
+        run: docker run --rm --user "$(id -u):$(id -g)" -v "$RUNNER_TEMP/out:/out" catalog-builder:publish verify --out /out
+      - name: Upload to the bucket (current.json is written last)
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e S3_ENDPOINT -e S3_BUCKET -e S3_ACCESS_KEY_ID -e S3_SECRET_ACCESS_KEY -e S3_REGION \
+            -v "$RUNNER_TEMP/out:/out" catalog-builder:publish upload --out /out

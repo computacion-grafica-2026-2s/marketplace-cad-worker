@@ -60,7 +60,7 @@ class BuildReport:
     stats: list[Stats] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     seconds: float = 0.0
-    peak_rss_mb: float = 0.0  # this process plus the largest child (converter), see ru_maxrss
+    peak_rss_mb: float = 0.0  # peak RSS of this process
 
 
 def validate_combinations(group: ModelGroup) -> Sequence[Combination]:
@@ -170,9 +170,9 @@ def _write_artifacts(model: Model, pdf_path: Path, glb_path: Path, poster_path: 
 
 
 def _peak_rss_mb() -> float:
-    own = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    child = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
-    return round((own + child) / 1024, 1)  # ru_maxrss is in KiB on Linux
+    """Peak RSS of this process (ru_maxrss, KiB on Linux). The converter runs as a short-lived child
+    and is not added; scripts/measure_peak.py measures the whole process tree."""
+    return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
 
 
 def build_catalog(
