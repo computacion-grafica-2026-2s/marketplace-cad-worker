@@ -82,7 +82,7 @@ publica, el backend perdería los demás grupos. Para publicar siempre se debe c
 
    ```python
    class MiGrupo:
-       group = "mi_grupo"            # carpeta en el bucket: [a-z][a-z0-9_]*
+       group = "mi_grupo"  # carpeta en el bucket: [a-z][a-z0-9_]*
        template_id = "mi-plantilla"  # id de la plantilla del producto
 
        def __init__(self, sources_dir: Path | None = None) -> None: ...
