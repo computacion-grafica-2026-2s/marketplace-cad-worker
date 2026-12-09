@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       groups:
-        description: "Groups to build: `all` or a comma-separated list (e.g. cajas_musicales)"
+        description: "Groups to build: `all` (cajas_musicales, muebles_exterior and muebles_interior) or a comma-separated list"
         required: true
         default: all
         type: string
