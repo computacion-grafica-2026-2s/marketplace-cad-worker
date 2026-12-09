@@ -1,4 +1,4 @@
-"""Command line: build, verify, upload, list."""
+"""Command line: build, verify, upload, list, check-domain."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from catalog_builder.domain import DomainError
 from catalog_builder.groups import BuildError, create_group, resolve_group_names
 from catalog_builder.manifest import ManifestError
 from catalog_builder.s3 import ConfigError
@@ -37,10 +38,22 @@ def _parser() -> argparse.ArgumentParser:
 
     ls = sub.add_parser("list", help="list the combinations of each group")
     ls.add_argument("--group", default="all", help="group name, comma-separated list, or `all`")
+    ls.add_argument(
+        "--json", action="store_true", help="print the domain (templates, parameters, values) as JSON"
+    )
+    dom = sub.add_parser(
+        "check-domain", help="compare the builder domain with another file in the `list --json` format"
+    )
+    dom.add_argument("--domains", required=True, type=Path, help="JSON file to compare against")
     return parser
 
 
 def _cmd_list(args: argparse.Namespace) -> int:
+    if args.json:
+        from catalog_builder.domain import builder_domain, dumps
+
+        sys.stdout.write(dumps(builder_domain(args.group)))
+        return 0
     for name in resolve_group_names(args.group):
         group = create_group(name)
         combos = group.combinations()
@@ -48,6 +61,25 @@ def _cmd_list(args: argparse.Namespace) -> int:
         for c in combos:
             params = " ".join(f"{k}={v}" for k, v in c.params.items())
             print(f"  {c.key}  {params}")
+    return 0
+
+
+def _cmd_check_domain(args: argparse.Namespace) -> int:
+    from catalog_builder.domain import builder_domain, compare_domains, load_domain, order_warnings
+
+    other = load_domain(args.domains)
+    mine = builder_domain()
+    name = str(args.domains)
+    for line in order_warnings(mine, other, name):
+        print(f"warning: {line}")
+    problems = compare_domains(mine, other, name)
+    if problems:
+        print(f"domain mismatch between the builder and {name}:", file=sys.stderr)
+        for line in problems:
+            print(f"  - {line}", file=sys.stderr)
+        return 1
+    count = sum(entry["combinations"] for entry in mine.values())
+    print(f"ok: {len(mine)} templates, {count} combinations match {name}")
     return 0
 
 
@@ -111,10 +143,16 @@ def _cmd_upload(args: argparse.Namespace) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    handlers = {"build": _cmd_build, "verify": _cmd_verify, "upload": _cmd_upload, "list": _cmd_list}
+    handlers = {
+        "build": _cmd_build,
+        "verify": _cmd_verify,
+        "upload": _cmd_upload,
+        "list": _cmd_list,
+        "check-domain": _cmd_check_domain,
+    }
     try:
         return handlers[args.command](args)
-    except (ConfigError, ValueError, BuildError, ManifestError) as exc:
+    except (ConfigError, ValueError, BuildError, ManifestError, DomainError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     except FileNotFoundError as exc:
