@@ -10,6 +10,8 @@ catalog-builder/native/build
 catalog-builder/native/install
 model-generators/exterior/tests
 model-generators/exterior/scripts
+model-generators/interior/tests
+model-generators/interior/scripts
 **/*.step
 **/*.stp
 **/*.pdf

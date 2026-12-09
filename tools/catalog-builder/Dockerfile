@@ -1,5 +1,5 @@
 # catalog-builder image: Python 3.13 (uv) + IDTFConverter (U3D) + Mesa for the off-screen poster render.
-# Build context: tools/ (the image also needs tools/model-generators/exterior, a path dependency)
+# Build context: tools/ (the image also needs tools/model-generators/exterior and interior, path dependencies)
 #   docker build -f tools/catalog-builder/Dockerfile -t catalog-builder tools                    # production image
 #   docker build -f tools/catalog-builder/Dockerfile --target test -t catalog-builder:test tools # dev tools and tests
 #   docker run --rm -e CATALOG_GIT_SHA=$(git rev-parse --short=7 HEAD) --user "$(id -u):$(id -g)" \
@@ -39,10 +39,12 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/python \
     UV_COMPILE_BYTECODE=1 \
     CATALOG_IDTF_CONVERTER=/opt/u3d/bin/IDTFConverter \
     PATH=/work/catalog-builder/.venv/bin:$PATH
-# The layout mirrors the repository: pyproject.toml refers to ../model-generators/exterior.
+# The layout mirrors the repository: pyproject.toml refers to ../model-generators/exterior and ../model-generators/interior.
 WORKDIR /work/catalog-builder
 COPY model-generators/exterior/pyproject.toml ../model-generators/exterior/pyproject.toml
 COPY model-generators/exterior/src ../model-generators/exterior/src
+COPY model-generators/interior/pyproject.toml ../model-generators/interior/pyproject.toml
+COPY model-generators/interior/src ../model-generators/interior/src
 COPY catalog-builder/pyproject.toml catalog-builder/uv.lock catalog-builder/.python-version ./
 RUN uv sync --frozen --no-dev --no-install-project --python 3.13
 

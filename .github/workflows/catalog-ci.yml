@@ -4,6 +4,7 @@ on:
     paths:
       - "tools/catalog-builder/**"
       - "tools/model-generators/exterior/**"
+      - "tools/model-generators/interior/**"
       - "tools/.dockerignore"
       - ".github/workflows/catalog-ci.yml"
   push:
@@ -11,6 +12,7 @@ on:
     paths:
       - "tools/catalog-builder/**"
       - "tools/model-generators/exterior/**"
+      - "tools/model-generators/interior/**"
       - "tools/.dockerignore"
       - ".github/workflows/catalog-ci.yml"
 # No secrets are used here and the token can only read the repository.
@@ -28,7 +30,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
-      # The build context is tools/ because the image also installs tools/model-generators/exterior.
+      # The build context is tools/ because the image also installs tools/model-generators/exterior and interior.
       # Layer cache: the stage that compiles IDTFConverter and the locked Python environment rarely change.
       - name: Build the test image (compiles IDTFConverter, installs the locked environment)
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2

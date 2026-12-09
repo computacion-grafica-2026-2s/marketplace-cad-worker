@@ -21,8 +21,10 @@ native/build.sh                 # compila IDTFConverter en native/install/bin (g
 uv sync                         # entorno Python (3.13, bloqueado en uv.lock)
 
 uv run catalog-builder list                                   # combinaciones por grupo
+uv run catalog-builder list --json                            # dominio de todos los grupos (JSON)
+uv run catalog-builder check-domain --domains otro.json       # cruce con el dominio del backend
 uv run catalog-builder build --group all --out out \
-    --sources /ruta/planos/cajas_musicales                    # cajas (STEP) + muebles_exterior (código) en un manifiesto
+    --sources /ruta/planos/cajas_musicales                    # cajas (STEP) + muebles_exterior y muebles_interior (código) en un manifiesto
 uv run catalog-builder verify --out out                       # comprobación sin red
 S3_ENDPOINT=... S3_BUCKET=... S3_ACCESS_KEY_ID=... S3_SECRET_ACCESS_KEY=... S3_REGION=... \
     uv run catalog-builder upload --out out
@@ -35,7 +37,8 @@ S3_ENDPOINT=... S3_BUCKET=... S3_ACCESS_KEY_ID=... S3_SECRET_ACCESS_KEY=... S3_R
 | `build --group <g[,g]\|all> --out <dir> [--tolerance 0.1] [--jobs N] [--sources <ruta\|s3://>] [--version V]` | Genera PDF, GLB, póster y manifiesto. `all` son los grupos de producción (no incluye `demo`). Si falla **cualquier** combinación termina con código 1 y no escribe manifiesto ni `current.json`; además borra al empezar el `current.json` que hubiera en `--out`, para que `upload` nunca publique un build anterior por error. |
 | `verify --out <dir>` | Lee `current.json` y el manifiesto, valida el esquema, comprueba tamaños y sha256, verifica cada PDF (anotación 3D, U3D, vistas, póster, piezas y caras iguales al manifiesto) y cada GLB (nombres de nodo, colores, normales, triángulos, máximo 2 niveles). |
 | `upload --out <dir> [--retries 4]` | Comprueba que `catalog/<versión>/` **no exista** en el bucket (versión inmutable; si existe, aborta sin escribir nada), sube PDF, GLB y póster de cada modelo, luego `manifest.json` y **al final** `catalog/current.json`. |
-| `list [--group ...]` | Muestra las combinaciones (clave y parámetros) de cada grupo. |
+| `list [--group ...] [--json]` | Muestra las combinaciones (clave y parámetros) de cada grupo. Con `--json` imprime el dominio (ver más abajo). |
+| `check-domain --domains <archivo.json>` | Compara el dominio del builder con otro archivo del mismo formato. 0 si coinciden, 1 si hay diferencias o no existe el archivo, 2 si el archivo no es un dominio válido. |
 
 Códigos de salida: 0 correcto, 1 fallo de build, verificación o subida, 2 error de uso o de configuración.
 
@@ -110,9 +113,36 @@ publica, el backend perdería los demás grupos. Para publicar siempre se debe c
 4. Escribir un test con geometría diminuta generada en el propio test (ver `tests/test_groups.py`); sin STEP ni red.
 
 El grupo `demo` (`groups/demo.py`: una caja o un cilindro con una perilla, 2 combinaciones) sirve de plantilla y se usa en CI.
+`groups/muebles_interior.py` sigue el mismo patrón sobre `interior_models` (`tools/model-generators/interior`).
 `groups/muebles_exterior.py` es un ejemplo de adaptador de un generador externo: implementa `ModelGroup` sobre el paquete
 `exterior_models` (`tools/model-generators/exterior`, dependencia de ruta en `pyproject.toml`), traduce `ValueError` a `BuildError` y quita de
 `part_labels` las etiquetas de los subensamblajes (`Taburete_N`), porque el manifiesto lista solo las piezas.
+
+## Dominio del catálogo y cruce con el backend
+`catalog-builder list --json` imprime el dominio de todos los grupos de producción (`demo` no entra), con este formato estable
+(plantillas ordenadas, valores como cadenas en el orden del dominio):
+```json
+{"interior-study": {"group": "muebles_interior", "parameters": {"ancho": ["120", "140", "160"], "cajon": ["sin", "con"]}, "combinations": 18}}
+```
+Es el mismo formato que produce el backend con `scripts/catalog_domain.py`. `catalog-builder check-domain --domains <archivo.json>` compara
+el dominio del builder con otro archivo de ese formato: termina con 0 si coinciden y con 1 si no, con un informe de las plantillas,
+los parámetros y los valores que faltan o sobran en cada sentido (y avisa, sin fallar, si solo cambia el orden de los valores).
+
+**Snapshot.** `tests/fixtures/catalog_domains.json` guarda el dominio actual (cajas 15, exterior 36, interior 18) y una prueba exige que
+`list --json` coincida byte a byte. Un cambio de dominio rompe esa prueba, así que el cambio queda visible en el diff del PR. Para regenerarlo:
+```sh
+cd tools/catalog-builder
+uv run catalog-builder list --json > tests/fixtures/catalog_domains.json
+git diff tests/fixtures/catalog_domains.json   # revisar que el cambio es el esperado
+```
+**Lista de comprobación al cambiar el dominio** (la sincronización con el backend es manual; el backend guarda su propia copia del snapshot):
+1. Cambiar el generador (`tools/model-generators/...`) o el grupo, y regenerar el snapshot como arriba.
+2. En este repo: `uv run pytest tests/test_domain.py` en verde.
+3. Copiar `tests/fixtures/catalog_domains.json` a la copia del backend (misma ruta que use su prueba de dominio) y abrir el PR del backend
+   con el seed y las fórmulas actualizados.
+4. Comprobar el cruce en ambos sentidos: `catalog-builder check-domain --domains <salida de scripts/catalog_domain.py del backend>`
+   debe terminar con 0.
+5. Fusionar ambos PRs antes de publicar un catálogo nuevo (workflow `Catalog`); si no, el backend responderá que el producto no tiene modelo.
 
 ## Pruebas y calidad
 
@@ -128,7 +158,7 @@ Sin `IDTFConverter` los tests que generan U3D se omiten (en la imagen Docker sie
 ## Docker y CI
 
 ```sh
-# el contexto es tools/ porque la imagen incluye tools/model-generators/exterior
+# el contexto es tools/ porque la imagen incluye tools/model-generators/exterior e interior
 docker build -f tools/catalog-builder/Dockerfile -t catalog-builder tools                      # imagen de producción
 docker build -f tools/catalog-builder/Dockerfile --target test -t catalog-builder:test tools   # con herramientas de desarrollo y pruebas
 docker run --rm catalog-builder:test                                       # ejecuta pytest
@@ -140,8 +170,8 @@ La imagen parte de `ubuntu:24.04` fijada por digest, compila `IDTFConverter` (u3
 `en_US.UTF-8` (sin ella el conversor termina con `Exit code = 80000000`) y Mesa EGL/OSMesa para el póster, y usa `uv sync --frozen`.
 Los paquetes `apt` no están fijados.
 
-- `.github/workflows/catalog-ci.yml`: en cada PR que toque `tools/catalog-builder/` o `tools/model-generators/exterior/`, construye con caché de capas (`type=gha`) la imagen de pruebas, ejecuta ruff, mypy y
-  pytest (incluye `demo` y tres combinaciones reales del exterior de punta a punta, y la subida a un S3 simulado), construye la imagen de producción y genera y verifica `demo`.
+- `.github/workflows/catalog-ci.yml`: en cada PR que toque `tools/catalog-builder/` `tools/model-generators/exterior/` o `tools/model-generators/interior/`, construye con caché de capas (`type=gha`) la imagen de pruebas, ejecuta ruff, mypy y
+  pytest (incluye `demo`, tres combinaciones reales del exterior y tres del interior de punta a punta, y la subida a un S3 simulado), construye la imagen de producción y genera y verifica `demo`.
 - `.github/workflows/catalog.yml`: `workflow_dispatch` (entradas `groups` y `version`). Construye la imagen, descarga las fuentes con
   `--sources s3://`, genera, verifica y sube con los secretos `S3_*`. Las entradas pasan por variables de entorno y se validan con una expresión
   regular antes de usarse. Las acciones están fijadas por SHA de commit (con el tag en un comentario), el token es de solo lectura y los
