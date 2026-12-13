@@ -25,6 +25,13 @@ VIEWS = [
 ]
 
 
+# Views of the technical drawing (parallel projection), first-angle method (ISO 128 / NTC 1777): the top view
+# goes below the front view and the view from the left goes to the right of it.
+ORTHO_FRONT = View("Vista frontal", (0.0, -1.0, 0.0))
+ORTHO_TOP = View("Vista superior", (0.0, 0.0, 1.0))
+ORTHO_LEFT = View("Vista lateral izquierda", (-1.0, 0.0, 0.0))
+
+
 def orbit(model: Model) -> tuple[FloatArray, float]:
     """Centre of the bounding box and a camera distance that fits the bounding sphere in the FOV."""
     lo, hi = model.bounds()

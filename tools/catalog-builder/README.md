@@ -73,9 +73,24 @@ publica, el backend perdería los demás grupos. Para publicar siempre se debe c
 
 ## Formatos generados
 
-- **PDF 3D**: U3D (ECMA-363) con IDTFConverter, anotación `/3D` con pikepdf (ISO 32000-1 §13.6), vistas Isometrica, Frontal, Superior y
-  Lateral, árbol de modelo abierto, página 2 con la imagen estática. Tolerancia por defecto 0,1 mm, sin decimación. Verificado en Acrobat
-  Reader durante el spike (`spikes/pdf3d/INFORME.md`, sección 8.1).
+- **PDF (plano técnico + modelo 3D)** (`catalog_builder/drawing.py`, `pdf.py`). Hojas A4 apaisadas, en este orden:
+  1. **Plano general**: vista frontal, superior y lateral izquierda en primer diedro (ISO 128 / NTC 1777), a una escala normalizada
+     (ISO 5455) elegida para que quepan, con las cotas generales (largo X, fondo Y, alto Z) dibujadas como vectores; vista isométrica sin
+     escala; configuración elegida (etiquetas en español de cada grupo: `product_name`, `parameter_labels`, `option_labels`); notas y
+     cuadro de rotulación (producto, plantilla y clave, escala, unidades, proyección, versión del catálogo, fecha, hoja N de M).
+  2. **Lista de piezas**: una fila por tipo de pieza (las iguales se cuentan), con cantidad, subensamble, envolvente X x Y x Z en mm, color
+     y códigos de las piezas.
+  3. **Despiece**: una vista acotada por tipo de pieza (mirando a lo largo de su dimensión menor), cada una con su escala, 8 por hoja.
+  4. **Modelo 3D**: U3D (ECMA-363) con IDTFConverter, anotación `/3D` con pikepdf (ISO 32000-1 §13.6), vistas Isometrica, Frontal,
+     Superior y Lateral, árbol de modelo abierto. Tolerancia por defecto 0,1 mm, sin decimación. Verificado en Acrobat Reader durante el
+     spike (`spikes/pdf3d/INFORME.md`, sección 8.1).
+
+  Las vistas ortogonales se renderizan con VTK en proyección paralela (caras claras con el color de la pieza, aristas y siluetas en
+  negro) a 4 px por punto, de modo que cada píxel corresponde a una medida exacta en mm y las cotas se dibujan encima en su sitio. Todas
+  las medidas salen de las mallas del modelo (envolvente alineada a los ejes); no se estima nada. Las hojas del plano se ven en
+  cualquier visor de PDF; solo la última hoja necesita Acrobat. `verify` exige el plano (`drawing_general_sheet`, `drawing_views_named`,
+  `drawing_parts_list`, `drawing_before_3d_page`). Tamaño medido: 131 KB a 389 KB por PDF en las 54 combinaciones del exterior y del
+  interior (límite 3,5 MB).
 - **GLB** (`catalog_builder/glb.py`): ver la justificación en el docstring del módulo. Resumen: `pygltflib` escribe las mismas mallas del PDF
   (no se vuelve a teselar), un nodo por pieza con el nombre exacto, un material PBR por pieza (`baseColorFactor` = color, metallic 0,
   roughness 0,7), normales por vértice, índices de 16 bits cuando caben, y como máximo dos niveles (grupo > pieza; el STEP con más niveles se
