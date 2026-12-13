@@ -13,6 +13,10 @@ from catalog_builder.groups.base import BuildError, BuiltModel, Combination
 class MueblesInteriorGroup:
     group = interior.GROUP
     template_id = interior.TEMPLATE_ID
+    # Texts of the technical drawing (title block), from the generator.
+    product_name = "Escritorio de estudio con silla"
+    parameter_labels = interior.PARAMETER_LABELS
+    option_labels = interior.OPTION_LABELS
 
     def __init__(self, sources_dir: Path | None = None) -> None:
         del sources_dir  # the geometry comes from code, not from files

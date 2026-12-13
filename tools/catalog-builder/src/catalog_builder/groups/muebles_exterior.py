@@ -9,10 +9,28 @@ import exterior_models as exterior
 
 from catalog_builder.groups.base import BuildError, BuiltModel, Combination
 
+# Texts of the technical drawing (title block). Same labels as the product in the backend seed.
+PRODUCT_NAME = "Mesa con bancas y sombrilla"
+PARAMETER_LABELS = {
+    "forma": "Forma de la mesa",
+    "capacidad": "Capacidad",
+    "sombrilla": "Sombrilla",
+    "acabado": "Acabado",
+}
+OPTION_LABELS = {
+    "forma": {"rectangular": "Rectangular", "hexagonal": "Hexagonal"},
+    "capacidad": {"4": "4 personas", "6": "6 personas", "8": "8 personas"},
+    "sombrilla": {"ninguna": "Sin sombrilla", "abierta": "Sombrilla abierta", "cerrada": "Sombrilla cerrada"},
+    "acabado": {"madera": "Madera", "acero": "Acero"},
+}
+
 
 class MueblesExteriorGroup:
     group = exterior.GROUP
     template_id = exterior.TEMPLATE_ID
+    product_name = PRODUCT_NAME
+    parameter_labels = PARAMETER_LABELS
+    option_labels = OPTION_LABELS
 
     def __init__(self, sources_dir: Path | None = None) -> None:
         del sources_dir  # the geometry comes from code, not from files

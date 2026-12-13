@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from pathlib import Path
+from typing import ClassVar
 
 from build123d import Align, Box, Color, Compound, Cylinder, Location, Shape
 
@@ -26,6 +27,9 @@ def _coloured(shape: Shape, label: str, rgb: tuple[float, float, float]) -> Shap
 class DemoGroup:
     group = "demo"
     template_id = "demo-template"
+    product_name = "Modelo de demostración"
+    parameter_labels: ClassVar[dict[str, str]] = {"forma": "Forma"}
+    option_labels: ClassVar[dict[str, dict[str, str]]] = {"forma": {"caja": "Caja", "cilindro": "Cilindro"}}
 
     def __init__(self, sources_dir: Path | None = None) -> None:
         # The demo needs no sources; the argument keeps the constructor uniform with other groups.

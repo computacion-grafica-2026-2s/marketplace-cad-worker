@@ -126,6 +126,7 @@ def verify_catalog(out: Path) -> CheckResult:
                 MAX_PDF_BYTES,
                 expected_parts=parts,
                 expected_triangles=model["triangles"],
+                expect_drawing=True,
             )
         except Exception as exc:  # unreadable PDF: report instead of aborting the whole check
             res.problems.append(f"{name}: unreadable PDF: {exc}")

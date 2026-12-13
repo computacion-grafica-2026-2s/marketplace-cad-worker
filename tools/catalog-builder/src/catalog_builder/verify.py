@@ -79,8 +79,14 @@ def verify(
     max_bytes: int = 3_500_000,
     expected_parts: Sequence[str] | None = None,
     expected_triangles: int | None = None,
+    expect_drawing: bool = False,
 ) -> dict[str, Any]:
-    """Check the PDF structure; optionally also that the U3D parts and face count match the manifest."""
+    """Check the PDF structure; optionally also that the U3D parts and face count match the manifest.
+
+    The 3D annotation may be on any page (the technical drawing sheets come first). ``expect_drawing``
+    also requires the drawing: page 1 is the general sheet ("PLANO GENERAL", three orthographic views and
+    their dimensions) and page 2 the parts list.
+    """
     checks: dict[str, bool] = {}
     info: dict[str, Any] = {"file": str(pdf_path), "bytes": pdf_path.stat().st_size}
     reader = PdfReader(str(pdf_path))
@@ -88,10 +94,27 @@ def verify(
     info["pages"] = len(reader.pages)
     checks["size_under_limit"] = info["bytes"] < max_bytes
 
-    page1 = reader.pages[0]
-    annots = [_r(a) for a in (_r(page1.get("/Annots")) or [])]
-    a3d = [a for a in annots if a.get("/Subtype") == "/3D"]
-    checks["page1_has_3d_annotation"] = len(a3d) == 1
+    pages_3d = []
+    a3d = []
+    for index, page in enumerate(reader.pages):
+        found = [a for a in (_r(x) for x in (_r(page.get("/Annots")) or [])) if a.get("/Subtype") == "/3D"]
+        if found:
+            pages_3d.append(index)
+            a3d += found
+    info["page_3d"] = pages_3d[0] + 1 if pages_3d else None
+    checks["one_3d_annotation"] = len(a3d) == 1
+    if expect_drawing:
+        texts = [reader.pages[i].extract_text() or "" for i in range(min(2, len(reader.pages)))]
+        res1 = _r(reader.pages[0].get("/Resources")) or {}
+        x1 = _r(res1.get("/XObject")) or {}
+        images = sum(1 for x in x1.values() if _r(x).get("/Subtype") == "/Image")
+        info["drawing_images"] = images
+        checks["drawing_general_sheet"] = "PLANO GENERAL" in texts[0].upper() and images >= 3
+        checks["drawing_views_named"] = all(
+            name in texts[0].upper() for name in ("VISTA FRONTAL", "VISTA SUPERIOR", "VISTA LATERAL")
+        )
+        checks["drawing_parts_list"] = len(texts) > 1 and "LISTA DE PIEZAS" in texts[1].upper()
+        checks["drawing_before_3d_page"] = bool(pages_3d) and pages_3d[0] >= 2
     if not a3d:
         return {"ok": False, "checks": checks, **info}
     annot = a3d[0]
@@ -119,12 +142,13 @@ def verify(
     xobjs = _r(_r(poster.get("/Resources")).get("/XObject")) if poster is not None else {}
     checks["poster_appearance_with_image"] = any(_r(x).get("/Subtype") == "/Image" for x in xobjs.values())
 
-    if info["pages"] >= 2:
-        res2 = _r(reader.pages[1].get("/Resources")) or {}
-        x2 = _r(res2.get("/XObject")) or {}
-        checks["fallback_page_with_image"] = any(_r(x).get("/Subtype") == "/Image" for x in x2.values())
-    else:
-        checks["fallback_page_with_image"] = False
+    # Viewers without 3D support need another page with an image of the model (drawing or fallback page).
+    others = [i for i in range(len(reader.pages)) if i not in pages_3d]
+    checks["fallback_page_with_image"] = any(
+        _r(x).get("/Subtype") == "/Image"
+        for i in others
+        for x in (_r((_r(reader.pages[i].get("/Resources")) or {}).get("/XObject")) or {}).values()
+    )
 
     checks["u3d_signature"] = data[:4] == b"U3D\x00"
     empty: dict[str, Any] = {"groups": [], "models": [], "materials": {}, "meshes": {}, "blocks": 0}

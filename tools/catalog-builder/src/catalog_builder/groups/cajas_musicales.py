@@ -32,9 +32,31 @@ PART_LABELS = {
 }
 
 
+# Texts of the technical drawing (title block). Same labels as the product in the backend seed.
+PRODUCT_NAME = "Caja musical"
+PARAMETER_LABELS = {"diseno": "Diseño", "tamano": "Tamaño"}
+OPTION_LABELS = {
+    "diseno": {
+        "abanico": "Abanico",
+        "floral": "Floral",
+        "llamas": "Llamas",
+        "mandala": "Mandala",
+        "rombos": "Rombos",
+    },
+    "tamano": {
+        "pequeno": "Pequeña (110 x 80 x 65 mm)",
+        "mediano": "Mediana (150 x 110 x 85 mm)",
+        "grande": "Grande (200 x 140 x 105 mm)",
+    },
+}
+
+
 class CajasMusicalesGroup:
     group = "cajas_musicales"
     template_id = "music-box"
+    product_name = PRODUCT_NAME
+    parameter_labels = PARAMETER_LABELS
+    option_labels = OPTION_LABELS
 
     def __init__(self, sources_dir: Path | None = None) -> None:
         self.sources_dir = sources_dir

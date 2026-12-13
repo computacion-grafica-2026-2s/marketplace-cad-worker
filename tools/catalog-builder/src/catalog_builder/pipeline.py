@@ -14,7 +14,20 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
+from catalog_builder.drawing import (
+    DetailView,
+    Drawing,
+    PlacedView,
+    SheetInfo,
+    choose_scale,
+    detail_axes,
+    detail_scale,
+    envelope,
+    part_rows,
+    sheet_info,
+)
 from catalog_builder.glb import write_glb
 from catalog_builder.groups import create_group
 from catalog_builder.groups.base import BuildError, Combination, ModelGroup
@@ -31,10 +44,10 @@ from catalog_builder.manifest import (
 from catalog_builder.mesh import MeshOptions, Model
 from catalog_builder.model import model_from_built
 from catalog_builder.pdf import DocText, build_pdf, png_to_jpeg
-from catalog_builder.render import render_png
+from catalog_builder.render import render_ortho_png, render_png
 from catalog_builder.u3d import write_u3d
 from catalog_builder.verify import verify
-from catalog_builder.views import VIEWS
+from catalog_builder.views import ORTHO_FRONT, ORTHO_LEFT, ORTHO_TOP, VIEWS, camera_frame
 
 DEFAULT_TOLERANCE = 0.1  # mm, chordal deflection of the tessellation
 MAX_PDF_BYTES = 3_500_000  # contract: each PDF < 3.5 MB = 3,500,000 bytes (it is attached to an email)
@@ -127,9 +140,17 @@ def build_one(
     for rel in paths.values():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
     pdf_path, glb_path, poster_path = (root / paths[k] for k in ("pdf", "glb", "poster"))
-    _write_artifacts(model, pdf_path, glb_path, poster_path)
+    moment, _sha = parse_version(version)
+    info = sheet_info(group, combo.params, combo.key, version=version, date=moment.strftime("%Y-%m-%d"))
+    _write_artifacts(model, pdf_path, glb_path, poster_path, info, built.part_labels)
     names = [p.name for p in model.parts]
-    report = verify(pdf_path, MAX_PDF_BYTES, expected_parts=names, expected_triangles=model.n_triangles)
+    report = verify(
+        pdf_path,
+        MAX_PDF_BYTES,
+        expected_parts=names,
+        expected_triangles=model.n_triangles,
+        expect_drawing=True,
+    )
     if not report["ok"]:
         failed = [k for k, ok in report["checks"].items() if not ok]
         raise BuildError(f"{group_name}/{key}: the generated PDF failed verification: {failed}")
@@ -156,16 +177,67 @@ def build_one(
     return entry, stats
 
 
-def _write_artifacts(model: Model, pdf_path: Path, glb_path: Path, poster_path: Path) -> None:
+# Raster density of the orthographic views: pixels per point at the chosen print scale.
+DRAWING_PX_PER_PT = 4.0
+
+
+def technical_drawing(
+    model: Model, info: SheetInfo, part_labels: dict[str, str] | Any, poster_png: Path, work: Path
+) -> Drawing:
+    """Render the three orthographic views at the print scale and collect the sheet data."""
+    scale_n = choose_scale(model)
+    mm_per_px = 1.0 / ((72.0 / 25.4) / scale_n * DRAWING_PX_PER_PT)
+    views: dict[str, PlacedView] = {}
+    for slot, view in (("front", ORTHO_FRONT), ("top", ORTHO_TOP), ("left", ORTHO_LEFT)):
+        image = render_ortho_png(model, view, work / f"{slot}.png", mm_per_px, margin_mm=4 * mm_per_px)
+        left, up, _v = camera_frame(view.c2c)
+        model_u, model_v = envelope(model, -left, up)
+        views[slot] = PlacedView(
+            view.name, image.path, image.mm_per_px, image.u_range, image.v_range, model_u, model_v
+        )
+    labels = dict(part_labels)
+    details: list[DetailView] = []
+    by_name = {p.name: p for p in model.parts}
+    slots = {"front": ORTHO_FRONT, "top": ORTHO_TOP, "left": ORTHO_LEFT}
+    for index, row in enumerate(part_rows(model, labels), start=1):
+        slot, axes = detail_axes(row.size_mm)
+        view = slots[slot]
+        single = Model(name=row.codes[0], parts=[by_name[row.codes[0]]])
+        left, up, _v = camera_frame(view.c2c)
+        model_u, model_v = envelope(single, -left, up)
+        n = detail_scale(model_u[1] - model_u[0], model_v[1] - model_v[0])
+        px = 1.0 / ((72.0 / 25.4) / n * DRAWING_PX_PER_PT)
+        image = render_ortho_png(single, view, work / f"detail-{index}.png", px, margin_mm=4 * px)
+        placed = PlacedView(
+            view.name, image.path, image.mm_per_px, image.u_range, image.v_range, model_u, model_v
+        )
+        details.append(DetailView(index=index, row=row, view=placed, axes=axes, scale_n=n))
+    return Drawing(
+        info=info, views=views, iso_png=poster_png, scale_n=scale_n, part_labels=labels, details=details
+    )
+
+
+def _write_artifacts(
+    model: Model,
+    pdf_path: Path,
+    glb_path: Path,
+    poster_path: Path,
+    info: SheetInfo | None = None,
+    part_labels: dict[str, str] | Any = None,
+) -> None:
     with tempfile.TemporaryDirectory(prefix="catalog-builder-") as tmp:
         work = Path(tmp)
         u3d = write_u3d(model, work / "model.u3d", work)
         png = render_png(model, VIEWS[0], work / "poster.png")
         png_to_jpeg(png, poster_path)
+        name = info.product_name if info is not None else model.name.replace("_", " ")
         title = DocText(
-            title=model.name.replace("_", " "), subtitle="Modelo 3D generado automáticamente (unidades: mm)"
+            title=f"Modelo 3D: {name}", subtitle="Modelo 3D generado automáticamente (unidades: mm)"
         )
-        build_pdf(model, u3d, poster_path, pdf_path, title)
+        drawing = None
+        if info is not None:
+            drawing = technical_drawing(model, info, part_labels or {}, png, work)
+        build_pdf(model, u3d, poster_path, pdf_path, title, drawing)
     write_glb(model, glb_path)
 
 

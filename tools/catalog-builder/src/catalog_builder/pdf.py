@@ -1,4 +1,8 @@
-"""Assemble a PDF with a 3D annotation (U3D), named views, a poster image and a fallback page.
+"""Assemble the catalogue PDF: technical drawing sheets, then the 3D annotation (U3D) with named views.
+
+With a ``Drawing`` the document is: sheet 1 the general drawing (three orthographic views with overall
+dimensions, isometric view, configuration and title block), then the parts list, and last the interactive
+3D page. Without one (older callers and tests) it is the 3D page plus a static fallback page.
 
 Written directly against ISO 32000-1 section 13.6 (3D Artwork) with pikepdf (MPL-2.0), no LaTeX.
 """
@@ -14,6 +18,7 @@ import pikepdf
 from pikepdf import Array, Dictionary, Name, Stream
 from PIL import Image
 
+from catalog_builder.drawing import Drawing, add_drawing_pages, font_resources
 from catalog_builder.mesh import Model
 from catalog_builder.views import FOV_DEG, VIEWS, c2w
 
@@ -88,12 +93,13 @@ def build_pdf(
     poster_jpg: Path,
     out: Path,
     text: DocText,
+    drawing: Drawing | None = None,
 ) -> Path:
     data = artwork.read_bytes()
     pdf = pikepdf.new()
-    font = pdf.make_indirect(
-        Dictionary(Type=Name.Font, Subtype=Name.Type1, BaseFont=Name.Helvetica, Encoding=Name.WinAnsiEncoding)
-    )
+    fonts = font_resources(pdf)
+    font = fonts.F1
+    sheets = add_drawing_pages(pdf, model, drawing, fonts) if drawing is not None else 0
     image, iw, ih = _jpeg_xobject(pdf, poster_jpg)
     image = pdf.make_indirect(image)
 
@@ -125,9 +131,10 @@ def build_pdf(
     poster.Resources = Dictionary(XObject=Dictionary(Im0=image))
     poster = pdf.make_indirect(poster)
 
+    subtitle = text.subtitle if not sheets else f"{text.subtitle}  ·  Hoja {sheets} de {sheets}"
     content1 = (
         _text(MARGIN, top - 18, 18, text.title)
-        + _text(MARGIN, top - 36, 10, text.subtitle)
+        + _text(MARGIN, top - 36, 10, subtitle)
         + _text(
             MARGIN,
             MARGIN + 18,
@@ -165,6 +172,11 @@ def build_pdf(
     annot[Name("/3DI")] = True
     page1.Annots = pdf.make_indirect(Array([annot]))
 
+    if drawing is not None:
+        # The drawing sheets already show the model without 3D support: no separate fallback page.
+        _finish(pdf, text, out)
+        return out
+
     # Page 2: plain static view for viewers without 3D support.
     page2 = pdf.add_blank_page(page_size=(PAGE_W, PAGE_H))
     w2, h2 = _fit(iw, ih, PAGE_W - 2 * MARGIN, PAGE_H - 2 * MARGIN - 70)
@@ -182,9 +194,13 @@ def build_pdf(
     page2.Contents = pdf.make_indirect(Stream(pdf, content2))
     page2.Resources = Dictionary(Font=Dictionary(F1=font), XObject=Dictionary(Im0=image))
 
+    _finish(pdf, text, out)
+    return out
+
+
+def _finish(pdf: pikepdf.Pdf, text: DocText, out: Path) -> None:
     pdf.docinfo["/Title"] = text.title
     pdf.docinfo["/Producer"] = "catalog-builder (pikepdf)"
     pdf.Root.PageMode = Name.UseNone
-    # U3D needs PDF 1.6.
+    # U3D needs PDF 1.6. The 3D stream is left as is (its own filter decides); the drawing streams are small.
     pdf.save(out, min_version="1.6", compress_streams=False, deterministic_id=True)
-    return out
