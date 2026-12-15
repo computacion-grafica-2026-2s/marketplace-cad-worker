@@ -21,8 +21,8 @@ PARAMETERS: dict[str, list[str]] = {
 #   - `largo`: table length (X). Only meaningful for the rectangular table.
 #   - `ancho`: table width (Y).
 NUMERIC_PARAMETERS: dict[str, tuple[float, float, float]] = {
-    "largo": (120.0, 300.0, 10.0),
-    "ancho": (90.0, 200.0, 10.0),
+    "largo": (120.0, 300.0, 1.0),
+    "ancho": (90.0, 200.0, 1.0),
 }
 
 

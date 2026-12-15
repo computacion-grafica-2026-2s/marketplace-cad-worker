@@ -1,10 +1,10 @@
-"""Render a contact sheet of the 18 combinations (VTK off screen) into out/.
+"""Render a contact sheet of the 6 ENUM combinations (VTK off screen) into out/.
 
 Usage (from tools/model-generators/interior):
     uv sync --group preview
     uv run python scripts/preview.py                       # out/contact_sheet.png
-    uv run python scripts/preview.py --key 140-con-roble --size 1400 --view side
-    uv run python scripts/preview.py --key 140-con-roble --size 1400 --view top
+    uv run python scripts/preview.py --key con-roble --size 1400 --view side
+    uv run python scripts/preview.py --key con-roble --size 1400 --view top
 
 Needs numpy, vtk and pillow (dependency group `preview`). Not imported by the package.
 """
@@ -108,7 +108,7 @@ def render(params: dict[str, str], size: tuple[int, int], view: str) -> Image.Im
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--key", help="render only this combination (default: contact sheet of all 18)")
+    ap.add_argument("--key", help="render only this combination (default: contact sheet of all 6)")
     ap.add_argument("--size", type=int, default=420, help="cell width in px (height = 0.85 * width)")
     ap.add_argument("--view", choices=sorted(VIEWS), default="iso")
     ap.add_argument("--out", type=Path, default=None)
@@ -127,10 +127,11 @@ def main() -> int:
         print(target)
         return 0
 
-    # Rows: ancho; columns: cajon x acabado (the order of combinations()).
-    cols = 6
+    # Columns: acabado; rows: cajon (the order of combinations()).
+    cols = 3
     label_h = 22
-    sheet = Image.new("RGB", (cols * w, (len(combos) // cols) * (h + label_h)), "white")
+    rows = (len(combos) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * w, rows * (h + label_h)), "white")
     draw = ImageDraw.Draw(sheet)
     for i, params in enumerate(combos):
         x, y = (i % cols) * w, (i // cols) * (h + label_h)

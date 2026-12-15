@@ -43,7 +43,7 @@ ignore = ["E501"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
-markers = ["slow: tessellates all 18 combinations"]
+markers = ["slow: tessellates all 6 combinations"]
 
 [tool.mypy]
 python_version = "3.12"

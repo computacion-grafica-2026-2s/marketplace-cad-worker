@@ -1,4 +1,4 @@
-"""Checks of the 18 combinations against hand-computed dimensions."""
+"""Checks of the 6 ENUM combinations (default size) against hand-computed dimensions."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def test_names_hierarchy_colors_and_labels(built) -> None:
             assert leaf.color is not None, f"{k}/{leaf.label} has no colour"
         assert set(b.labels) == set(names), k
         assert all(isinstance(v, str) and v for v in b.labels.values())
-    assert built["140-con-roble"].labels["Tablero_Escritorio"] == "Tablero del escritorio"
+    assert built["con-roble"].labels["Tablero_Escritorio"] == "Tablero del escritorio"
 
 
 def test_top_level_groups(built) -> None:
@@ -87,9 +87,10 @@ def test_heights(built) -> None:
             assert leg.max.Z == pytest.approx(715.0, abs=TOL), k  # touches the underside of the top
 
 
-def test_widths_follow_the_parameter(built) -> None:
+def test_default_size(built) -> None:
+    # The ENUM combinations use the default size: 160 cm wide (X), 60 cm deep (Y).
+    width = 1600.0
     for k, b in built.items():
-        width = float(b.params["ancho"]) * 10.0
         top = _find(b.root, "Tablero_Escritorio").bounding_box()
         assert top.size.X == pytest.approx(width, abs=TOL), k
         assert top.size.Y == pytest.approx(600.0, abs=TOL), k
@@ -114,8 +115,8 @@ def test_chair_fits_under_the_desk_and_clears_the_drawer(built) -> None:
             assert unit.min.X > chair.max.X, k
             assert unit.max.Z == pytest.approx(715.0, abs=TOL), k
             assert unit.size.X == pytest.approx(300.0, abs=TOL), k
-            # The unit sits between the legs.
-            assert unit.max.X < float(b.params["ancho"]) * 5.0 - 70.0 + TOL, k
+            # The unit sits between the legs (default width 160 cm -> inner leg face at 730 mm).
+            assert unit.max.X < 1600.0 / 2 - 70.0 + TOL, k
 
 
 def test_colors_follow_the_finish(built) -> None:

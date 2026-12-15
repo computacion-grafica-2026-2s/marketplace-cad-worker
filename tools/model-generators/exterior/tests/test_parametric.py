@@ -23,8 +23,8 @@ def _find(root: Shape, name: str) -> Shape:
 
 def test_numeric_domain_declared() -> None:
     assert NUMERIC_PARAMETERS == {
-        "largo": (120.0, 300.0, 10.0),
-        "ancho": (90.0, 200.0, 10.0),
+        "largo": (120.0, 300.0, 1.0),
+        "ancho": (90.0, 200.0, 1.0),
     }
 
 
@@ -45,7 +45,7 @@ def test_key_appends_numbers() -> None:
         ({**BASE, "largo": "310"}, "between 120 and 300"),
         ({**BASE, "ancho": "80"}, "between 90 and 200"),
         ({**BASE, "ancho": "210"}, "between 90 and 200"),
-        ({**BASE, "largo": "125"}, "multiple of 10"),
+        ({**BASE, "largo": "125.5"}, "multiple of 1"),
         ({**BASE, "largo": "abc"}, "must be a number"),
         ({**BASE, "lado": "200"}, "unknown parameters"),
     ],
