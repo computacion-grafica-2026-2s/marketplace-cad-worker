@@ -21,8 +21,10 @@ if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
 
 GLB_CONTENT_TYPE = "model/gltf-binary"
+PDF_CONTENT_TYPE = "application/pdf"
 # On-demand objects are keyed by content (the key carries the exact size), so they can be cached hard.
 GLB_CACHE_CONTROL = "public, max-age=31536000, immutable"
+PDF_CACHE_CONTROL = GLB_CACHE_CONTROL
 
 
 class CacheError(Exception):
@@ -59,17 +61,24 @@ def _sha256(body: bytes) -> str:
     return hashlib.sha256(body).hexdigest()
 
 
-def get_or_build(store: ObjectStore, key: str, produce: Callable[[], bytes]) -> CacheResult:
-    """Return the GLB at `key` from the store, or build it with `produce()`, cache it and return it.
+def get_or_build(
+    store: ObjectStore,
+    key: str,
+    produce: Callable[[], bytes],
+    content_type: str = GLB_CONTENT_TYPE,
+    cache_control: str = GLB_CACHE_CONTROL,
+) -> CacheResult:
+    """Return the object at `key` from the store, or build it with `produce()`, cache it and return it.
 
-    A stored object is trusted only when its recorded size and sha256 match its bytes; a corrupt or
-    truncated object is treated as a miss and rebuilt.
+    Defaults to the GLB content type and cache control (the Part-3 path is unchanged); the PDF path
+    passes `PDF_CONTENT_TYPE`. A stored object is trusted only when its recorded size and sha256 match
+    its bytes; a corrupt or truncated object is treated as a miss and rebuilt.
     """
     existing = store.get(key)
     if existing is not None and _verifies(existing):
         return CacheResult(key=key, glb=existing.body, cached=True)
     body = produce()
-    store.put(key, body, GLB_CONTENT_TYPE, GLB_CACHE_CONTROL)
+    store.put(key, body, content_type, cache_control)
     return CacheResult(key=key, glb=body, cached=False)
 
 
