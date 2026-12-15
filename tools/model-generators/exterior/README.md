@@ -30,9 +30,15 @@ tornillos del tablero y el plato de la base escalan a esa medida. La mesa hexago
 (su tamaño sale de `capacidad`).
 
 ```python
-params = {"forma": "rectangular", "capacidad": "6", "sombrilla": "abierta", "acabado": "madera",
-          "largo": "260", "ancho": "150"}
-key(params)   # "rectangular-6-abierta-madera-l260-a150"
+params = {
+    "forma": "rectangular",
+    "capacidad": "6",
+    "sombrilla": "abierta",
+    "acabado": "madera",
+    "largo": "260",
+    "ancho": "150",
+}
+key(params)  # "rectangular-6-abierta-madera-l260-a150"
 root, _ = build(params)
 ```
 
