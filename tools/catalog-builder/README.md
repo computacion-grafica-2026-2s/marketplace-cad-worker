@@ -225,27 +225,52 @@ almacenamiento no responde.
 
 ### Despliegue en Railway
 
-El servicio on-demand se despliega como un servicio aparte en Railway, construido desde este mismo
-Dockerfile con una etapa dedicada (`ondemand`): su `ENTRYPOINT` arranca el servicio HTTP directamente,
-sin tener que sobre-escribir nada. La etapa `runtime` (CLI `catalog-builder`, usada por el workflow del
-catálogo) no cambia.
+El servicio on-demand se despliega como un servicio aparte en Railway. Railway **no** permite elegir
+un «target stage» de un Dockerfile multi-etapa (ni por UI ni por variable): siempre construye la
+**última** etapa. En el Dockerfile principal (`tools/catalog-builder/Dockerfile`) la última etapa es
+`runtime` (el CLI `catalog-builder`, que usan el CI y el workflow del catálogo), así que Railway no
+puede desplegar su etapa `ondemand` directamente.
 
-Crear un servicio nuevo en Railway a partir del repo `marketplace-cad-worker` con esta configuración de
-build:
+Por eso existe un Dockerfile dedicado, **`tools/catalog-builder/Dockerfile.ondemand`**, cuya **última
+(y única efectiva) etapa es el servicio on-demand**: reproduce tal cual las etapas `u3d-builder` +
+`base` + `ondemand` del Dockerfile principal (sin `test` ni `runtime`), con las mismas imágenes base
+fijadas por digest y el mismo orden de capas, de modo que el resultado es idéntico a
+`docker build --target ondemand` del Dockerfile principal pero sin necesitar `--target`. Su
+`ENTRYPOINT` (`catalog-ondemand-service`) arranca el servicio HTTP directamente. El Dockerfile
+principal no cambia (`runtime` sigue siendo su última etapa / target por defecto).
 
-- **Dockerfile path:** `tools/catalog-builder/Dockerfile`
-- **Build context / root:** `tools/` (la imagen incluye `tools/model-generators/exterior` e `interior`)
-- **Target stage:** `ondemand`
-- **Health check path:** `/health` (responde `{"status": "ok"}` sin credencial)
+**Build context y rutas.** El build context de Railway es siempre el **Root Directory** del servicio,
+y `RAILWAY_DOCKERFILE_PATH` es **relativo a ese Root Directory** (no a la raíz del repo). El
+`Dockerfile.ondemand` copia `model-generators/exterior`, `model-generators/interior` y `catalog-builder`
+con rutas relativas a `tools/`, así que el build context tiene que ser `tools/`. La combinación
+correcta en el servicio de Railway es:
 
-El servicio escucha en el puerto que Railway inyecta como `PORT` (no hace falta configurarlo). Expone
-`GET /health` (sin auth) y `POST /ondemand/model` (Bearer); plantillas on-demand: `interior-study` y
-`exterior-study` (nunca `music-box`). Cada request consume ~1-2 GB de RAM (OCP/VTK), así que conviene
-dimensionar el servicio con al menos esa memoria por petición concurrente.
+| Ajuste de Railway | Valor |
+| --- | --- |
+| **Root Directory** (Settings → Source) | `tools` |
+| **`RAILWAY_DOCKERFILE_PATH`** (variable de servicio) | `catalog-builder/Dockerfile.ondemand` |
+
+Con esa combinación el build context es `tools/` (incluye `tools/model-generators/exterior` e
+`interior`) y Railway encuentra el Dockerfile en `tools/catalog-builder/Dockerfile.ondemand`. **No**
+pongas la ruta completa `tools/catalog-builder/Dockerfile.ondemand` en la variable cuando el Root
+Directory ya es `tools`: se duplicaría el prefijo (`tools/tools/...`) y el build fallaría. Tampoco
+dejes el Root Directory en la raíz del repo: entonces el context sería la raíz y los `COPY
+model-generators/...` del Dockerfile no encontrarían nada.
+
+**Health check (opcional).** En Settings → Health Check puedes poner el path `/health` (responde
+`{"status": "ok"}` sin credencial); es opcional, Railway despliega igual sin configurarlo.
+
+El servicio escucha en el puerto que Railway inyecta como `PORT` (no hace falta configurarlo:
+`service/__main__.py` toma `ONDEMAND_PORT` si está, si no `PORT`, si no `8081`). Expone `GET /health`
+(sin auth) y `POST /ondemand/model` (Bearer); plantillas on-demand: `interior-study` y `exterior-study`
+(nunca `music-box`). Cada request consume ~1-2 GB de RAM (OCP/VTK), así que conviene dimensionar el
+servicio con al menos esa memoria por petición concurrente.
 
 Variables del servicio en Railway:
 
 ```env
+# Dockerfile dedicado del servicio on-demand (relativa al Root Directory `tools`):
+RAILWAY_DOCKERFILE_PATH=catalog-builder/Dockerfile.ondemand
 ONDEMAND_API_KEY=<token Bearer que inventa el equipo>
 # Mismas S3_* que el catálogo (caché on-demand bajo catalog/ondemand/<grupo>/<clave>.glb):
 S3_ENDPOINT=...

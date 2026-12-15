@@ -1,0 +1,63 @@
+# catalog-ondemand-service image: the on-demand HTTP service as the LAST (and only effective) stage.
+# Build context: tools/ (the image also needs tools/model-generators/exterior and interior, path dependencies)
+#   docker build -f tools/catalog-builder/Dockerfile.ondemand -t catalog-ondemand tools
+#
+# Why this file exists: Railway always builds the LAST stage of a multi-stage Dockerfile and cannot
+# pick a --target. The main Dockerfile (tools/catalog-builder/Dockerfile) keeps `runtime` (the CLI,
+# used by CI and the catalog workflow) as its last stage, so Railway cannot deploy its `ondemand`
+# stage directly. This dedicated Dockerfile reproduces the exact u3d-builder + base + ondemand stages
+# of the main Dockerfile (no `test`, no `runtime`), so its last stage is the on-demand service and the
+# result is functionally identical to `docker build --target ondemand` on the main Dockerfile.
+#
+# Keep this in sync with tools/catalog-builder/Dockerfile: same base digests, same COPY order, same
+# uv version. The service binds to PORT (the variable Railway injects; see service/__main__.py) and
+# exposes GET /health (no auth) and POST /ondemand/model (Bearer). See README «Despliegue en Railway».
+
+# ---- Stage 1: compile IDTFConverter ---------------------------------------------------------------
+# ubuntu:24.04
+FROM ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS u3d-builder
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates git cmake g++ make zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
+COPY catalog-builder/native/build.sh native/build.sh
+RUN PREFIX=/opt/u3d native/build.sh
+
+# ---- Stage 2: runtime base (system libraries, converter, Python environment without the project) ---
+# ubuntu:24.04
+FROM ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS base
+ENV DEBIAN_FRONTEND=noninteractive
+# Mesa (EGL + OSMesa) lets VTK render the poster without GPU or X. IDTFConverter calls
+# setlocale(LC_CTYPE, "en_US.UTF-8") and exits with code 80000000 when the locale is missing.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates locales \
+        libegl1 libegl-mesa0 libgl1 libglx-mesa0 libosmesa6 libx11-6 libxrender1 libxext6 libxcursor1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && locale-gen en_US.UTF-8
+COPY --from=u3d-builder /opt/u3d /opt/u3d
+# ghcr.io/astral-sh/uv:0.13.9
+COPY --from=ghcr.io/astral-sh/uv@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d /uv /usr/local/bin/uv
+ENV UV_PYTHON_INSTALL_DIR=/opt/python \
+    UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1 \
+    CATALOG_IDTF_CONVERTER=/opt/u3d/bin/IDTFConverter \
+    PATH=/work/catalog-builder/.venv/bin:$PATH
+# The layout mirrors the repository: pyproject.toml refers to ../model-generators/exterior and ../model-generators/interior.
+WORKDIR /work/catalog-builder
+COPY model-generators/exterior/pyproject.toml ../model-generators/exterior/pyproject.toml
+COPY model-generators/exterior/src ../model-generators/exterior/src
+COPY model-generators/interior/pyproject.toml ../model-generators/interior/pyproject.toml
+COPY model-generators/interior/src ../model-generators/interior/src
+COPY catalog-builder/pyproject.toml catalog-builder/uv.lock catalog-builder/.python-version ./
+RUN uv sync --frozen --no-dev --no-install-project --python 3.13
+
+# ---- Stage 3: on-demand HTTP service (LAST stage: this is what Railway builds) ---------------------
+# Same code and Python environment as the main Dockerfile's `runtime`, but the entrypoint starts the
+# FastAPI service instead of the batch CLI. It binds to PORT (see service/__main__.py) and exposes
+# GET /health (no auth) and POST /ondemand/model (Bearer).
+FROM base AS ondemand
+COPY catalog-builder/src src
+COPY catalog-builder/schemas schemas
+RUN uv sync --frozen --no-dev
+ENTRYPOINT ["catalog-ondemand-service"]
