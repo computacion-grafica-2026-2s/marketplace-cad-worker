@@ -43,12 +43,25 @@ def test_list_json_has_the_agreed_shape_and_counts(capsys: pytest.CaptureFixture
             "cajon": ["sin", "con"],
             "acabado": ["roble", "nogal", "blanco"],
         },
+        "numeric": {
+            "largo": {"min": 80, "max": 200, "step": 1, "unit": "cm"},
+            "ancho": {"min": 40, "max": 100, "step": 1, "unit": "cm"},
+        },
         "combinations": 6,
     }
+    # The exterior carries the same numeric parameters with its own range; the music box has none.
+    assert data["exterior-study"]["numeric"] == {
+        "largo": {"min": 120, "max": 300, "step": 1, "unit": "cm"},
+        "ancho": {"min": 90, "max": 200, "step": 1, "unit": "cm"},
+    }
+    assert data["music-box"]["numeric"] == {}
     assert "demo" not in out
     for entry in data.values():
-        assert set(entry) == {"group", "parameters", "combinations"}
+        assert set(entry) == {"group", "parameters", "numeric", "combinations"}
         assert all(isinstance(v, str) for values in entry["parameters"].values() for v in values)
+        for spec in entry["numeric"].values():
+            assert set(spec) == {"min", "max", "step", "unit"}
+            assert spec["unit"] == "cm"
 
 
 def test_the_product_of_the_domain_matches_the_combination_count() -> None:

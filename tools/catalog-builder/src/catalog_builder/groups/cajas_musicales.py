@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import ClassVar
 
 from build123d import Color, Compound, Shape
 
@@ -60,6 +61,7 @@ def _coloured(part: Shape, label: str) -> Shape:
 class CajasMusicalesGroup:
     group = "cajas_musicales"
     template_id = "music-box"
+    numeric_parameters: ClassVar[Mapping[str, tuple[float, float, float]]] = {}
     product_name = PRODUCT_NAME
     parameter_labels = PARAMETER_LABELS
     option_labels = OPTION_LABELS

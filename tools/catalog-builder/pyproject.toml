@@ -16,6 +16,8 @@ dependencies = [
     "jsonschema==4.26.0",
     "boto3==1.43.0",
     "psutil==7.2.2",
+    "fastapi==0.122.0",
+    "uvicorn==0.40.0",
     "exterior-models",
     "interior-models",
 ]
@@ -34,10 +36,12 @@ dev = [
     "types-jsonschema==4.26.0.20261006",
     "boto3-stubs[s3]==1.43.0",
     "types-psutil",
+    "httpx==0.28.1",
 ]
 
 [project.scripts]
 catalog-builder = "catalog_builder.cli:main"
+catalog-ondemand-service = "catalog_builder.service.__main__:main"
 
 [build-system]
 requires = ["hatchling"]

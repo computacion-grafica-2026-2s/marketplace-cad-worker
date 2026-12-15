@@ -6,8 +6,9 @@ enumerated catalogue (only cajon x acabado), so it does not multiply the combina
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import ClassVar
 
 import interior_models as interior
 
@@ -17,6 +18,7 @@ from catalog_builder.groups.base import BuildError, BuiltModel, Combination
 class MueblesInteriorGroup:
     group = interior.GROUP
     template_id = interior.TEMPLATE_ID
+    numeric_parameters: ClassVar[Mapping[str, tuple[float, float, float]]] = dict(interior.NUMERIC_PARAMETERS)
     # Texts of the technical drawing (title block), from the generator.
     product_name = "Escritorio de estudio con silla"
     parameter_labels = interior.PARAMETER_LABELS

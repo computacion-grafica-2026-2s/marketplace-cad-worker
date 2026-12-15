@@ -146,6 +146,7 @@ class _DuplicateGroup:
     template_id = "dup-template"
 
     def __init__(self, keys: Sequence[tuple[str, str]]) -> None:
+        self.numeric_parameters: Mapping[str, tuple[float, float, float]] = {}
         self.keys = keys
 
     def combinations(self) -> Sequence[Combination]:
