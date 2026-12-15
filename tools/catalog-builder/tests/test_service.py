@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from catalog_builder.ondemand import BuildPlan, BuiltGlb, OnDemandError, PartLabel
 from catalog_builder.ondemand_cache import InMemoryObjectStore
+from catalog_builder.service.__main__ import DEFAULT_PORT, resolve_port
 from catalog_builder.service.app import create_app
 from catalog_builder.service.config import Secret, ServiceConfig, ServiceConfigError, load_config
 
@@ -250,3 +251,26 @@ def test_config_defaults_to_the_ondemand_templates() -> None:
     assert config.template_allowlist == frozenset({"interior-study", "exterior-study"})
     assert config.tolerance == 0.1
     assert "k" not in repr(config)  # the key never shows in a repr
+
+
+def test_resolve_port_prefers_ondemand_port_over_port() -> None:
+    # ONDEMAND_PORT stays authoritative when both are set (explicit beats the injected default).
+    assert resolve_port({"ONDEMAND_PORT": "8081", "PORT": "9099"}) == 8081
+
+
+def test_resolve_port_falls_back_to_railway_port() -> None:
+    # Railway only injects PORT; the service must listen there.
+    assert resolve_port({"PORT": "9099"}) == 9099
+
+
+def test_resolve_port_defaults_when_nothing_is_set() -> None:
+    assert resolve_port({}) == DEFAULT_PORT
+    # An empty/blank value is treated as unset, so PORT still wins over the default.
+    assert resolve_port({"ONDEMAND_PORT": "  ", "PORT": "9099"}) == 9099
+
+
+def test_resolve_port_rejects_a_non_integer() -> None:
+    with pytest.raises(ValueError, match="PORT must be an integer"):
+        resolve_port({"PORT": "abc"})
+    with pytest.raises(ValueError, match="ONDEMAND_PORT must be an integer"):
+        resolve_port({"ONDEMAND_PORT": "abc"})

@@ -65,3 +65,13 @@ COPY catalog-builder/schemas schemas
 RUN uv sync --frozen --no-dev
 ENTRYPOINT ["catalog-builder"]
 CMD ["--help"]
+
+# ---- Stage 5: on-demand HTTP service (Railway target) ---------------------------------------------
+# Same code and Python environment as `runtime`, but the entrypoint starts the FastAPI service instead
+# of the batch CLI. Build with `--target ondemand` and run it on a PaaS (Railway): it binds to PORT
+# (see service/__main__.py) and exposes GET /health (no auth) and POST /ondemand/model (Bearer).
+FROM base AS ondemand
+COPY catalog-builder/src src
+COPY catalog-builder/schemas schemas
+RUN uv sync --frozen --no-dev
+ENTRYPOINT ["catalog-ondemand-service"]
