@@ -219,8 +219,53 @@ almacenamiento no responde.
 | `ONDEMAND_API_KEY` | obligatoria | Credencial Bearer compartida con el backend. Nunca se imprime. |
 | `ONDEMAND_TEMPLATE_ALLOWLIST` | `exterior-study,interior-study` | Plantillas que acepta. No puede contener `music-box`. |
 | `ONDEMAND_TOLERANCE` | `0.1` | Deflexión del teselado en mm. |
-| `ONDEMAND_HOST` / `ONDEMAND_PORT` | `0.0.0.0` / `8081` | Dirección de escucha de uvicorn. |
+| `ONDEMAND_HOST` | `0.0.0.0` | Dirección de escucha de uvicorn. |
+| `ONDEMAND_PORT` / `PORT` | `8081` | Puerto de escucha. Prioridad: `ONDEMAND_PORT` si está, si no `PORT` (la que inyecta Railway), si no `8081`. Así un `ONDEMAND_PORT` explícito manda y en Railway el servicio escucha en el puerto que asigna la plataforma. |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` | obligatorias | Bucket de la caché on-demand (mismas que `upload`). |
+
+### Despliegue en Railway
+
+El servicio on-demand se despliega como un servicio aparte en Railway, construido desde este mismo
+Dockerfile con una etapa dedicada (`ondemand`): su `ENTRYPOINT` arranca el servicio HTTP directamente,
+sin tener que sobre-escribir nada. La etapa `runtime` (CLI `catalog-builder`, usada por el workflow del
+catálogo) no cambia.
+
+Crear un servicio nuevo en Railway a partir del repo `marketplace-cad-worker` con esta configuración de
+build:
+
+- **Dockerfile path:** `tools/catalog-builder/Dockerfile`
+- **Build context / root:** `tools/` (la imagen incluye `tools/model-generators/exterior` e `interior`)
+- **Target stage:** `ondemand`
+- **Health check path:** `/health` (responde `{"status": "ok"}` sin credencial)
+
+El servicio escucha en el puerto que Railway inyecta como `PORT` (no hace falta configurarlo). Expone
+`GET /health` (sin auth) y `POST /ondemand/model` (Bearer); plantillas on-demand: `interior-study` y
+`exterior-study` (nunca `music-box`). Cada request consume ~1-2 GB de RAM (OCP/VTK), así que conviene
+dimensionar el servicio con al menos esa memoria por petición concurrente.
+
+Variables del servicio en Railway:
+
+```env
+ONDEMAND_API_KEY=<token Bearer que inventa el equipo>
+# Mismas S3_* que el catálogo (caché on-demand bajo catalog/ondemand/<grupo>/<clave>.glb):
+S3_ENDPOINT=...
+S3_BUCKET=...
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+S3_REGION=...
+# Opcionales:
+ONDEMAND_TOLERANCE=0.1
+ONDEMAND_TEMPLATE_ALLOWLIST=interior-study,exterior-study
+```
+
+El backend lo consume por la red interna de Railway con estas variables (además de `CATALOG_ENABLED=true`
+y las mismas `S3_*`):
+
+```env
+CAD_ONDEMAND_ENABLED=true
+CAD_ONDEMAND_URL=http://<servicio>.railway.internal:<puerto>
+CAD_ONDEMAND_API_KEY=<el mismo valor que ONDEMAND_API_KEY>
+```
 
 ## Pruebas y calidad
 

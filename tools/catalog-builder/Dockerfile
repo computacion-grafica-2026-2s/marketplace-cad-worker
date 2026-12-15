@@ -58,7 +58,22 @@ RUN uv sync --frozen
 # --user in `docker run` works because the environment and Python live in world-readable paths.
 CMD ["pytest"]
 
-# ---- Stage 4: production image (default target) ----------------------------------------------------
+# ---- Stage 4: on-demand HTTP service (Railway target) ---------------------------------------------
+# Same code and Python environment as `runtime`, but the entrypoint starts the FastAPI service instead
+# of the batch CLI. Build with `--target ondemand` and run it on a PaaS (Railway): it binds to PORT
+# (see service/__main__.py) and exposes GET /health (no auth) and POST /ondemand/model (Bearer).
+# This stage must NOT be last: the default build target is the final stage, and the CI job
+# (docker run catalog-builder:ci list --group all) needs the catalog-builder CLI, not this service
+# (whose entrypoint requires ONDEMAND_API_KEY and would abort the CI build).
+FROM base AS ondemand
+COPY catalog-builder/src src
+COPY catalog-builder/schemas schemas
+RUN uv sync --frozen --no-dev
+ENTRYPOINT ["catalog-ondemand-service"]
+
+# ---- Stage 5: production image (default target) ----------------------------------------------------
+# Kept last on purpose so `docker build` without --target produces the CLI image, matching CI's
+# expectation (docker run catalog-builder:ci list --group all).
 FROM base AS runtime
 COPY catalog-builder/src src
 COPY catalog-builder/schemas schemas
