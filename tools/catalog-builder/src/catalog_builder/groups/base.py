@@ -64,6 +64,9 @@ class ModelGroup(Protocol):
 
     group: str  # bucket folder, e.g. "cajas_musicales"
     template_id: str  # product template id used by the backend lookup
+    # Continuous (NUMBER) parameters in centimetres: name -> (min, max, step). Empty when the group
+    # has none. These never multiply the enumerated catalogue; they drive on-demand builds only.
+    numeric_parameters: Mapping[str, tuple[float, float, float]]
 
     def combinations(self) -> Sequence[Combination]:
         """All valid combinations of the group, in a stable order. Must not need source files."""

@@ -2,9 +2,17 @@
 
 The format is shared with the backend (`scripts/catalog_domain.py`):
 
-    {"<template_id>": {"group": "<group>", "parameters": {"<name>": ["value", ...]}, "combinations": N}}
+    {"<template_id>": {
+        "group": "<group>",
+        "parameters": {"<name>": ["value", ...]},
+        "numeric": {"<name>": {"min": N, "max": N, "step": N, "unit": "cm"}},
+        "combinations": N,
+    }}
 
-Values are strings in domain order; template ids are sorted. `check-domain` compares two such documents.
+`parameters` are the ENUM values (strings, in domain order); `numeric` holds the continuous NUMBER
+parameters (largo/ancho) with their inclusive range and grid step in centimetres, and is `{}` for a
+group with none. `combinations` is still the product of the ENUM value counts only (numbers are
+continuous and never multiply it). Template ids are sorted. `check-domain` compares two such documents.
 """
 
 from __future__ import annotations
@@ -18,9 +26,29 @@ from catalog_builder.groups import create_group, resolve_group_names
 
 Domain = dict[str, dict[str, Any]]
 
+NUMERIC_UNIT = "cm"
+
 
 class DomainError(Exception):
     """A domain file is missing, is not JSON or does not have the expected shape."""
+
+
+def _number(value: float) -> int | float:
+    """Emit a whole number as an int so the JSON stays `1`, not `1.0`."""
+    return int(value) if float(value).is_integer() else float(value)
+
+
+def _numeric_section(group: Any) -> dict[str, dict[str, int | float | str]]:
+    """The NUMBER parameters of a group as {name: {min, max, step, unit}}, in declared order."""
+    section: dict[str, dict[str, int | float | str]] = {}
+    for name, (low, high, step) in group.numeric_parameters.items():
+        section[name] = {
+            "min": _number(low),
+            "max": _number(high),
+            "step": _number(step),
+            "unit": NUMERIC_UNIT,
+        }
+    return section
 
 
 def builder_domain(selector: str = "all") -> Domain:
@@ -40,6 +68,7 @@ def builder_domain(selector: str = "all") -> Domain:
         domain[group.template_id] = {
             "group": group.group,
             "parameters": parameters,
+            "numeric": _numeric_section(group),
             "combinations": len(combos),
         }
     return dict(sorted(domain.items()))
@@ -68,7 +97,27 @@ def validate_shape(domain: Any, label: str) -> Domain:
         for name, values in parameters.items():
             if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
                 raise DomainError(f"{where}: values of {name!r} must be a list of strings")
+        if "numeric" in entry:
+            _validate_numeric_section(entry["numeric"], where)
     return domain
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _validate_numeric_section(numeric: Any, where: str) -> None:
+    """A 'numeric' section is an object of {name: {min, max, step, unit}} with numeric bounds."""
+    if not isinstance(numeric, dict):
+        raise DomainError(f"{where}: 'numeric' must be an object (use {{}} when there are no numbers)")
+    for name, spec in numeric.items():
+        if not isinstance(spec, dict):
+            raise DomainError(f"{where}: numeric {name!r} must be an object")
+        for field in ("min", "max", "step"):
+            if not _is_number(spec.get(field)):
+                raise DomainError(f"{where}: numeric {name!r} '{field}' must be a number")
+        if spec.get("unit") != NUMERIC_UNIT:
+            raise DomainError(f"{where}: numeric {name!r} 'unit' must be {NUMERIC_UNIT!r}")
 
 
 def load_domain(path: Path) -> Domain:
@@ -124,6 +173,31 @@ def compare_domains(builder: Mapping[str, Any], other: Mapping[str, Any], other_
                     problems.append(
                         f"template {template!r}, parameter {param!r}: values in {other_name} but missing from "
                         f"the builder: {only_theirs}"
+                    )
+        problems += _compare_numeric(template, mine.get("numeric", {}), theirs.get("numeric", {}), other_name)
+    return problems
+
+
+def _compare_numeric(
+    template: str, mine: Mapping[str, Any], theirs: Mapping[str, Any], other_name: str
+) -> list[str]:
+    """Compare the numeric sections of one template: presence and per-field (min/max/step/unit)."""
+    problems: list[str] = []
+    for name in sorted(set(mine) | set(theirs)):
+        if name not in theirs:
+            problems.append(
+                f"template {template!r}: numeric parameter {name!r} in the builder but missing from {other_name}"
+            )
+        elif name not in mine:
+            problems.append(
+                f"template {template!r}: numeric parameter {name!r} in {other_name} but missing from the builder"
+            )
+        else:
+            for field in ("min", "max", "step", "unit"):
+                if mine[name].get(field) != theirs[name].get(field):
+                    problems.append(
+                        f"template {template!r}, numeric {name!r}: {field} is {mine[name].get(field)!r} in the "
+                        f"builder, {theirs[name].get(field)!r} in {other_name}"
                     )
     return problems
 

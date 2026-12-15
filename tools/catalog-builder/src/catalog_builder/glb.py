@@ -117,8 +117,8 @@ def _part_mesh(part: Part, blob: _Blob, accessors: list[Accessor], material: int
     )
 
 
-def write_glb(model: Model, path: Path) -> int:
-    """Write the model to `path` and return the number of bytes written."""
+def _build_gltf(model: Model) -> GLTF2:
+    """Assemble the GLTF2 document (nodes, meshes, materials, accessors, binary blob) from the model."""
     blob = _Blob()
     accessors: list[Accessor] = []
     meshes: list[Mesh] = []
@@ -170,5 +170,15 @@ def write_glb(model: Model, path: Path) -> int:
         buffers=[Buffer(byteLength=len(blob.data))],
     )
     gltf.set_binary_blob(bytes(blob.data))
-    gltf.save_binary(str(path))
+    return gltf
+
+
+def write_glb(model: Model, path: Path) -> int:
+    """Write the model to `path` and return the number of bytes written."""
+    _build_gltf(model).save_binary(str(path))
     return path.stat().st_size
+
+
+def write_glb_bytes(model: Model) -> bytes:
+    """Serialise the model as a GLB in memory. Same bytes `write_glb` would write to disk."""
+    return b"".join(_build_gltf(model).save_to_bytes())

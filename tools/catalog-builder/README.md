@@ -135,10 +135,23 @@ El grupo `demo` (`groups/demo.py`: una caja o un cilindro con una perilla, 2 com
 
 ## Dominio del catálogo y cruce con el backend
 `catalog-builder list --json` imprime el dominio de todos los grupos de producción (`demo` no entra), con este formato estable
-(plantillas ordenadas, valores como cadenas en el orden del dominio):
+(plantillas ordenadas, valores ENUM como cadenas en el orden del dominio):
 ```json
-{"interior-study": {"group": "muebles_interior", "parameters": {"cajon": ["sin", "con"], "acabado": ["roble", "nogal", "blanco"]}, "combinations": 6}}
+{
+  "interior-study": {
+    "group": "muebles_interior",
+    "parameters": {"cajon": ["sin", "con"], "acabado": ["roble", "nogal", "blanco"]},
+    "numeric": {
+      "largo": {"min": 80, "max": 200, "step": 1, "unit": "cm"},
+      "ancho": {"min": 40, "max": 100, "step": 1, "unit": "cm"}
+    },
+    "combinations": 6
+  }
+}
 ```
+Cada plantilla lleva, además de los parámetros ENUM, una sección `numeric` con los parámetros continuos (NUMBER) `largo`/`ancho`:
+rango inclusivo (`min`/`max`), paso de la rejilla (`step`) y unidad (`unit`, siempre `cm`); es `{}` en los grupos sin números (las cajas
+musicales). `combinations` sigue siendo solo el producto de los valores ENUM: los números son continuos y no multiplican el conteo.
 Es el mismo formato que produce el backend con `scripts/catalog_domain.py`. `catalog-builder check-domain --domains <archivo.json>` compara
 el dominio del builder con otro archivo de ese formato: termina con 0 si coinciden y con 1 si no, con un informe de las plantillas,
 los parámetros y los valores que faltan o sobran en cada sentido (y avisa, sin fallar, si solo cambia el orden de los valores).
@@ -158,6 +171,56 @@ git diff tests/fixtures/catalog_domains.json   # revisar que el cambio es el esp
 4. Comprobar el cruce en ambos sentidos: `catalog-builder check-domain --domains <salida de scripts/catalog_domain.py del backend>`
    debe terminar con 0.
 5. Fusionar ambos PRs antes de publicar un catálogo nuevo (workflow `Catalog`); si no, el backend responderá que el producto no tiene modelo.
+
+## Servicio HTTP on-demand (GLB a medida)
+
+Cuando el usuario pide una medida libre que no es una combinación pre-generada, el backend no tiene build123d: se lo pide a este
+servicio, que vive en el cad-worker. El servicio genera **solo el GLB** de la medida exacta (el PDF/plano on-demand es una tarea
+posterior), lo cachea en S3 y devuelve su clave. Un GLB on-demand se guarda bajo `catalog/ondemand/<grupo>/<clave>.glb` (clave canónica del
+generador, con el sufijo numérico `-lNNN-aNNN`), fuera del prefijo inmutable `catalog/<versión>/` del catálogo pre-generado.
+
+```sh
+uv run catalog-ondemand-service      # o: uv run python -m catalog_builder.service
+```
+
+Módulos: `catalog_builder/ondemand.py` (`build_single(template_id, params)` -> GLB en memoria, resuelve el grupo por `template_id` con una
+lista blanca que **excluye `music-box`**), `catalog_builder/ondemand_cache.py` (puerto `ObjectStore` con `S3ObjectStore` real y un
+`InMemoryObjectStore` para las pruebas; `get_or_build` comprueba tamaño+sha256 antes de reutilizar y verifica el read-back al subir) y
+`catalog_builder/service/` (app FastAPI).
+
+### Endpoints
+
+| Método y ruta | Credencial | Cuerpo | Respuesta |
+| --- | --- | --- | --- |
+| `GET /health` | no | — | `{"status": "ok"}` |
+| `POST /ondemand/model` | `Authorization: Bearer <ONDEMAND_API_KEY>` | `{"template_id": "interior-study", "parameters": {"cajon": "con", "acabado": "roble", "largo": "175", "ancho": "90"}}` | `{"key", "group", "glb_path", "cached", "parts"}` |
+
+Ejemplo de respuesta 200:
+
+```json
+{
+  "key": "con-roble-l175-a90",
+  "group": "muebles_interior",
+  "glb_path": "catalog/ondemand/muebles_interior/con-roble-l175-a90.glb",
+  "cached": false,
+  "parts": [{"name": "Tablero_Escritorio", "label": "Tablero del escritorio"}]
+}
+```
+
+`cached` es `true` cuando el GLB ya estaba en S3 (no se reconstruye) y `false` cuando se acaba de generar y subir. `glb_path` es la clave del
+objeto en el bucket (el backend la firma antes de dársela al visor). Errores con mensajes seguros (sin rutas ni secretos): `401` sin
+credencial o con una inválida, `404` plantilla desconocida o `music-box`, `400` parámetros inválidos, `500` fallo de build, `502` el
+almacenamiento no responde.
+
+### Variables de entorno del servicio
+
+| Variable | Valor por defecto | Uso |
+| --- | --- | --- |
+| `ONDEMAND_API_KEY` | obligatoria | Credencial Bearer compartida con el backend. Nunca se imprime. |
+| `ONDEMAND_TEMPLATE_ALLOWLIST` | `exterior-study,interior-study` | Plantillas que acepta. No puede contener `music-box`. |
+| `ONDEMAND_TOLERANCE` | `0.1` | Deflexión del teselado en mm. |
+| `ONDEMAND_HOST` / `ONDEMAND_PORT` | `0.0.0.0` / `8081` | Dirección de escucha de uvicorn. |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` | obligatorias | Bucket de la caché on-demand (mismas que `upload`). |
 
 ## Pruebas y calidad
 

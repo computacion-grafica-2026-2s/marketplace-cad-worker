@@ -27,6 +27,7 @@ def _coloured(shape: Shape, label: str, rgb: tuple[float, float, float]) -> Shap
 class DemoGroup:
     group = "demo"
     template_id = "demo-template"
+    numeric_parameters: ClassVar[dict[str, tuple[float, float, float]]] = {}
     product_name = "Modelo de demostración"
     parameter_labels: ClassVar[dict[str, str]] = {"forma": "Forma"}
     option_labels: ClassVar[dict[str, dict[str, str]]] = {"forma": {"caja": "Caja", "cilindro": "Cilindro"}}

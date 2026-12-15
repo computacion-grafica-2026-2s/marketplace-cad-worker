@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import ClassVar
 
 import exterior_models as exterior
 
@@ -28,6 +29,7 @@ OPTION_LABELS = {
 class MueblesExteriorGroup:
     group = exterior.GROUP
     template_id = exterior.TEMPLATE_ID
+    numeric_parameters: ClassVar[Mapping[str, tuple[float, float, float]]] = dict(exterior.NUMERIC_PARAMETERS)
     product_name = PRODUCT_NAME
     parameter_labels = PARAMETER_LABELS
     option_labels = OPTION_LABELS

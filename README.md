@@ -6,6 +6,8 @@ The mock PDF is a placeholder. It is **not** a technical drawing and carries tha
 
 Design: `docs/phase3/03-cad-and-email-contracts.md` in the platform repository (`marketplace_proj`). Contract schemas: `src/mock_worker/contract/schemas/` (copies, see `SOURCE.md` there). Agent rules: `.kiro/steering/cad-worker.md`.
 
+Besides the mock worker, `tools/` holds the build123d model generators and the **catalog-builder** (batch 3D catalogue + S3 upload). The catalog-builder also exposes an **on-demand GLB service** (`catalog-ondemand-service`): when the user picks a free `largo`/`ancho` that is not a pre-generated combination, the backend calls `POST /ondemand/model` and the service builds that one GLB, caches it in S3 under `catalog/ondemand/<group>/<key>.glb` and returns its key. See `tools/catalog-builder/README.md` ("Servicio HTTP on-demand") and the `ONDEMAND_*`/`S3_*` variables in `.env.example`.
+
 ## How it works
 
 ```text
