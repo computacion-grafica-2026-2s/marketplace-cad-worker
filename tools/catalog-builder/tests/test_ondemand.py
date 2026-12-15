@@ -10,6 +10,7 @@ from catalog_builder.ondemand import (
     build_single,
     group_for_template,
     ondemand_key,
+    plan_build,
 )
 from catalog_builder.ondemand_cache import (
     CacheError,
@@ -67,6 +68,29 @@ def test_build_single_exterior_produces_a_glb_with_the_numeric_key() -> None:
     assert built.group == "muebles_exterior"
     assert built.key == "rectangular-6-ninguna-madera-l200-a120"
     assert built.glb[:4] == GLB_MAGIC
+
+
+def test_plan_build_resolves_the_key_without_building() -> None:
+    """`plan_build` validates and computes the group/key but does NOT run build123d yet.
+
+    This is what lets the service form the cache key and consult the store before any (expensive) build;
+    the build happens only when `plan.build()` is called, i.e. on a cache miss.
+    """
+    plan = plan_build("interior-study", {"cajon": "con", "acabado": "roble", "largo": "175", "ancho": "90"})
+    assert plan.group == "muebles_interior"
+    assert plan.key == "con-roble-l175-a90"
+    assert plan.bucket_key == "catalog/ondemand/muebles_interior/con-roble-l175-a90.glb"
+    # Only now does the build run and produce the GLB.
+    built = plan.build()
+    assert built.glb[:4] == GLB_MAGIC
+    assert built.key == "con-roble-l175-a90"
+
+
+def test_plan_build_validates_before_building() -> None:
+    with pytest.raises(OnDemandError, match="invalid parameters"):
+        plan_build("interior-study", {"cajon": "con"})
+    with pytest.raises(OnDemandError, match="cannot be built on demand"):
+        plan_build("music-box", {"diseno": "llamas", "tamano": "grande"})
 
 
 def test_build_single_rejects_the_music_box() -> None:

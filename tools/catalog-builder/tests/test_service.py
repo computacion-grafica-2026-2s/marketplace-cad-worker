@@ -7,7 +7,7 @@ from collections.abc import Mapping
 import pytest
 from fastapi.testclient import TestClient
 
-from catalog_builder.ondemand import BuiltGlb, OnDemandError, PartLabel
+from catalog_builder.ondemand import BuildPlan, BuiltGlb, OnDemandError, PartLabel
 from catalog_builder.ondemand_cache import InMemoryObjectStore
 from catalog_builder.service.app import create_app
 from catalog_builder.service.config import Secret, ServiceConfig, ServiceConfigError, load_config
@@ -15,27 +15,51 @@ from catalog_builder.service.config import Secret, ServiceConfig, ServiceConfigE
 API_KEY = "test-shared-key"
 
 
-def _fake_builder(template_id: str, params: Mapping[str, str], tolerance: float) -> BuiltGlb:
-    """Stand-in for build_single: no build123d, but the same validation and key behaviour."""
-    del tolerance
-    if template_id == "music-box":
-        raise OnDemandError(f"template {template_id!r} cannot be built on demand")
-    if "largo" not in params:
-        raise OnDemandError(f"invalid parameters for {template_id!r}: largo is required")
-    group = "muebles_interior" if template_id == "interior-study" else "muebles_exterior"
-    key = f"con-roble-l{params['largo']}-a{params.get('ancho', '90')}"
-    return BuiltGlb(group=group, key=key, glb=b"glTF-fake", parts=[PartLabel("Tablero", "Tablero")])
+class _FakePlanner:
+    """Stand-in for `plan_build`: no build123d, but the same validation, key and lazy-build behaviour.
+
+    `builds` records every GLB build that actually ran, so a test can assert that a cache HIT never
+    triggers a build. Resolving the plan (validation + key) happens eagerly, like the real planner; the
+    GLB build is deferred to `plan.build()`, which the cache calls only on a miss.
+    """
+
+    def __init__(self) -> None:
+        self.builds: list[str] = []
+
+    def __call__(self, template_id: str, params: Mapping[str, str], tolerance: float) -> BuildPlan:
+        del tolerance
+        if template_id == "music-box":
+            raise OnDemandError(f"template {template_id!r} cannot be built on demand")
+        if "largo" not in params:
+            raise OnDemandError(f"invalid parameters for {template_id!r}: largo is required")
+        group = "muebles_interior" if template_id == "interior-study" else "muebles_exterior"
+        key = f"con-roble-l{params['largo']}-a{params.get('ancho', '90')}"
+
+        def produce() -> BuiltGlb:
+            self.builds.append(key)
+            return BuiltGlb(group=group, key=key, glb=b"glTF-fake", parts=[PartLabel("Tablero", "Tablero")])
+
+        return BuildPlan(group=group, key=key, _produce=produce)
 
 
 @pytest.fixture
-def client() -> TestClient:
+def planner() -> _FakePlanner:
+    return _FakePlanner()
+
+
+@pytest.fixture
+def store() -> InMemoryObjectStore:
+    return InMemoryObjectStore()
+
+
+@pytest.fixture
+def client(planner: _FakePlanner, store: InMemoryObjectStore) -> TestClient:
     config = ServiceConfig(
         api_key=Secret(API_KEY),
         template_allowlist=frozenset({"interior-study", "exterior-study"}),
         tolerance=0.1,
     )
-    store = InMemoryObjectStore()
-    app = create_app(config, store_factory=lambda: store, builder=_fake_builder)
+    app = create_app(config, store_factory=lambda: store, planner=planner)
     app.state.store = store  # expose for assertions
     return TestClient(app)
 
@@ -70,14 +94,50 @@ def test_valid_interior_request_returns_the_contract(client: TestClient) -> None
     }
 
 
-def test_second_request_for_the_same_key_is_cached(client: TestClient) -> None:
+def test_second_request_for_the_same_key_is_cached(
+    client: TestClient, planner: _FakePlanner, store: InMemoryObjectStore
+) -> None:
     payload = {"template_id": "exterior-study", "parameters": {"largo": "200", "ancho": "120"}}
     first = client.post("/ondemand/model", headers=_auth(), json=payload)
     assert first.json()["cached"] is False
+    # The miss built exactly once and uploaded the GLB.
+    assert planner.builds == ["con-roble-l200-a120"]
+    assert store.puts == ["catalog/ondemand/muebles_exterior/con-roble-l200-a120.glb"]
+
     second = client.post("/ondemand/model", headers=_auth(), json=payload)
     assert second.status_code == 200
     assert second.json()["cached"] is True
     assert second.json()["glb_path"] == "catalog/ondemand/muebles_exterior/con-roble-l200-a120.glb"
+
+
+def test_a_cache_hit_does_not_rebuild_and_returns_no_parts(
+    client: TestClient, planner: _FakePlanner, store: InMemoryObjectStore
+) -> None:
+    """A cache HIT must return instantly WITHOUT running the build (the blocking-issue regression test).
+
+    Pre-seed the store so the very first request is a hit; the planner's build callback must never run
+    and no upload must happen. On a pure hit there is no built model, so `parts` is empty while the rest
+    of the contract (key, group, glb_path, cached) is intact.
+    """
+    key = "catalog/ondemand/muebles_interior/con-roble-l175-a90.glb"
+    store.seed(key, b"glTF-already-cached")
+    payload = {
+        "template_id": "interior-study",
+        "parameters": {"cajon": "con", "acabado": "roble", "largo": "175", "ancho": "90"},
+    }
+
+    res = client.post("/ondemand/model", headers=_auth(), json=payload)
+
+    assert res.status_code == 200, res.text
+    assert planner.builds == []  # the build123d builder was NOT invoked on a hit
+    assert store.puts == []  # nothing was uploaded
+    assert res.json() == {
+        "key": "con-roble-l175-a90",
+        "group": "muebles_interior",
+        "glb_path": key,
+        "cached": True,
+        "parts": [],
+    }
 
 
 def test_missing_credential_is_401(client: TestClient) -> None:
