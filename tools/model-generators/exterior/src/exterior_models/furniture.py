@@ -17,7 +17,8 @@ def table_base(lay: Layout) -> Shape:
         parts.append(cylinder(18, macro.TABLE_PLATE_THICKNESS, z=zp))
     else:
         w = lay.plate_half_length
-        parts.append(rect_prism(-w, -12, w, 12, zp, macro.TABLE_PLATE_THICKNESS))
+        hy = lay.table_plate_half_width
+        parts.append(rect_prism(-w, -hy, w, hy, zp, macro.TABLE_PLATE_THICKNESS))
     body = union(parts)
     holes = [
         cylinder(macro.SCREW_RADIUS + 0.05, macro.TABLE_PLATE_THICKNESS, x, y, zp) for x, y in lay.table_bolts
@@ -33,9 +34,9 @@ def table_top(lay: Layout) -> Shape:
     else:
         top = rect_prism(
             -lay.table_length / 2,
-            -macro.TABLE_WIDTH / 2,
+            -lay.table_width / 2,
             lay.table_length / 2,
-            macro.TABLE_WIDTH / 2,
+            lay.table_width / 2,
             z,
             macro.TOP_THICKNESS,
         )

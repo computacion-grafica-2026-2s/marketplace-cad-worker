@@ -14,6 +14,35 @@ root, labels = build(params)  # (build123d.Compound, {nombre: etiqueta en españ
 
 Importar el paquete no construye nada. Dependencia de ejecución: solo `build123d`.
 
+## Medidas paramétricas (largo y ancho)
+
+Además de las opciones ENUM (`forma`, `capacidad`, `sombrilla`, `acabado`), la mesa rectangular acepta
+dos medidas numéricas **opcionales** en centímetros (`NUMERIC_PARAMETERS`):
+
+| Parámetro | Rango | Paso | Qué controla |
+|---|---|---|---|
+| `largo` | 120–300 cm | 10 | Largo del tablero (eje X) |
+| `ancho` | 90–200 cm | 10 | Ancho del tablero (eje Y) |
+
+Cuando se omiten, el largo se deriva de `capacidad` (120/180/240) y el ancho es el de siempre (90 cm),
+así que las 36 combinaciones pre-generadas no cambian. Cuando se dan, el tablero, las bancas, los
+tornillos del tablero y el plato de la base escalan a esa medida. La mesa hexagonal ignora `largo`/`ancho`
+(su tamaño sale de `capacidad`).
+
+```python
+params = {"forma": "rectangular", "capacidad": "6", "sombrilla": "abierta", "acabado": "madera",
+          "largo": "260", "ancho": "150"}
+key(params)   # "rectangular-6-abierta-madera-l260-a150"
+root, _ = build(params)
+```
+
+Generar un modelo a una medida y exportarlo a STEP (geometría CAD real):
+
+```
+uv run python scripts/generate.py --largo 260 --ancho 150            # out/exterior-...step
+uv run python scripts/generate.py --largo 300 --ancho 200 --png      # + vista isométrica (grupo preview)
+```
+
 ## Uso
 
 ```
