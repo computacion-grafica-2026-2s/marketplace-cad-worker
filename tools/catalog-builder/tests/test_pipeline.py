@@ -7,6 +7,7 @@ import pytest
 
 from catalog_builder.check import verify_catalog
 from catalog_builder.glb import write_glb
+from catalog_builder.groups.base import BuildError, BuiltModel, Combination
 from catalog_builder.manifest import validate_manifest
 from catalog_builder.pdf import DocText, build_pdf, png_to_jpeg
 from catalog_builder.pipeline import build_catalog
@@ -69,25 +70,29 @@ def test_build_demo_end_to_end_then_verify(tmp_path: Path) -> None:
     assert any("glb size differs" in p for p in verify_catalog(tmp_path).problems)
 
 
-@pytest.mark.usefixtures("needs_u3d")
-def test_failed_combination_writes_no_manifest(tmp_path: Path) -> None:
-    report = build_catalog(["cajas_musicales"], tmp_path, {"cajas_musicales": tmp_path / "empty"}, VERSION)
-    assert len(report.errors) == 15
+def _break_demo_build(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every demo combination fail to build, to exercise the pipeline's error handling without
+    depending on source files (cajas_musicales no longer reads STEP)."""
+    from catalog_builder.groups.demo import DemoGroup
+
+    def boom(self: DemoGroup, combination: Combination) -> BuiltModel:
+        raise BuildError(f"forced failure for {combination.key}")
+
+    monkeypatch.setattr(DemoGroup, "build", boom)
+
+
+def test_failed_combination_writes_no_manifest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _break_demo_build(monkeypatch)
+    report = build_catalog(["demo"], tmp_path, {}, VERSION, log=lambda _: None)
+    assert len(report.errors) == 2  # the demo group has two combinations, both forced to fail
     assert not (tmp_path / "catalog" / "current.json").exists()
     assert not (tmp_path / "catalog" / VERSION / "manifest.json").exists()
 
 
 @pytest.mark.usefixtures("needs_u3d")
-def test_cajas_musicales_end_to_end_with_tiny_steps(tmp_path: Path, tiny_sources: Path) -> None:
-    messages: list[str] = []
-    report = build_catalog(
-        ["cajas_musicales"],
-        tmp_path,
-        {"cajas_musicales": tiny_sources},
-        VERSION,
-        tolerance=1.0,
-        log=messages.append,
-    )
+def test_cajas_musicales_end_to_end(tmp_path: Path) -> None:
+    """One real music-box combination through the whole pipeline (parametric, no source files)."""
+    report = build_catalog(["cajas_musicales"], tmp_path, {}, VERSION, log=lambda _: None)
     assert not report.errors, report.errors
     assert len(report.entries) == 15
     entry = next(e for e in report.entries if e.key == "llamas-grande")
@@ -98,14 +103,13 @@ def test_cajas_musicales_end_to_end_with_tiny_steps(tmp_path: Path, tiny_sources
 
 
 @pytest.mark.usefixtures("needs_u3d")
-def test_a_failed_build_removes_the_stale_pointer(tmp_path: Path) -> None:
+def test_a_failed_build_removes_the_stale_pointer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     ok = build_catalog(["demo"], tmp_path, {}, VERSION, tolerance=0.5, log=lambda _: None)
     assert not ok.errors
     pointer = tmp_path / "catalog" / "current.json"
     assert pointer.is_file()
-    failed = build_catalog(
-        ["cajas_musicales"], tmp_path, {"cajas_musicales": tmp_path / "empty"}, VERSION, log=lambda _: None
-    )
+    _break_demo_build(monkeypatch)
+    failed = build_catalog(["demo"], tmp_path, {}, VERSION, log=lambda _: None)
     assert failed.errors
     assert not pointer.exists()  # `upload --out` cannot publish the previous version by mistake
 
@@ -126,17 +130,15 @@ def test_parallel_build_matches_the_sequential_one(tmp_path: Path) -> None:
     assert verify_catalog(par).ok
 
 
-@pytest.mark.usefixtures("needs_u3d")
 def test_a_failing_combination_in_a_parallel_build_is_reported(tmp_path: Path) -> None:
-    report = build_catalog(
-        ["cajas_musicales"],
-        tmp_path,
-        {"cajas_musicales": tmp_path / "empty"},
-        VERSION,
-        jobs=2,
-        log=lambda _: None,
-    )
-    assert len(report.errors) == 15
+    # A monkeypatch would not reach the spawned workers (jobs=2 uses spawned processes), so force a real
+    # failure inside each worker: put a FILE where the version folder should be, so build_one's mkdir of
+    # catalog/<version>/demo/ raises. The top-level pointer (catalog/current.json) is unaffected. This
+    # checks that worker errors are collected and that no pointer is written.
+    (tmp_path / "catalog").mkdir()
+    (tmp_path / "catalog" / VERSION).write_text("not a directory")
+    report = build_catalog(["demo"], tmp_path, {}, VERSION, jobs=2, log=lambda _: None)
+    assert len(report.errors) == 2  # both demo combinations fail in their worker
     assert not (tmp_path / "catalog" / "current.json").exists()
 
 

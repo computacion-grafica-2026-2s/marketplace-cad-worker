@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from pathlib import Path
 
 import pytest
 from build123d import Box, Color, Compound, Location
@@ -74,52 +73,31 @@ def test_demo_builds_without_sources() -> None:
         assert model.n_triangles > 0
 
 
-def test_cajas_musicales_builds_every_combination_from_tiny_steps(tiny_sources: Path) -> None:
-    group = CajasMusicalesGroup(tiny_sources)
-    for combo in group.combinations():
-        model = model_from_built(group.build(combo), combo.key, OPT)
-        assert [p.name for p in model.parts] == ["Caja", "Tapa_electronica", "Tapa_bisagra", "Pasador"]
-        assert model.parts[0].rgba[:3] == pytest.approx((0.2, 0.4, 0.5), abs=1e-3)
-    labels = group.build(group.combinations()[0]).part_labels
-    assert labels["Tapa_electronica"] == "Tapa electrónica"
-    assert labels["Tapa_bisagra"] == "Tapa con bisagra"
+def test_cajas_musicales_builds_one_combination_parametrically() -> None:
+    """The parametric path builds the four coloured parts, no source files needed.
+
+    Building at the real sizes takes seconds per combination; one combination is enough to exercise
+    the CadQuery build and the CadQuery->build123d conversion. The full 5x3 matrix is validated by
+    the slower end-to-end build (docker/CI), not here.
+    """
+    group = CajasMusicalesGroup()
+    combo = Combination({"diseno": "rombos", "tamano": "pequeno"}, "rombos-pequeno")
+    built = group.build(combo)
+    model = model_from_built(built, combo.key, OPT)
+    assert [p.name for p in model.parts] == ["Caja", "Tapa_electronica", "Tapa_bisagra", "Pasador"]
+    assert model.n_triangles > 0
+    # Colours come from caja_parametrica.COLORES (RGB 0..1).
+    assert model.parts[0].rgba[:3] == pytest.approx((0.80, 0.62, 0.40), abs=1e-3)
+    assert built.part_labels["Tapa_electronica"] == "Tapa electrónica"
+    assert built.part_labels["Tapa_bisagra"] == "Tapa con bisagra"
 
 
-def test_missing_step_is_a_clear_error(tmp_path: Path, tiny_sources: Path) -> None:
-    combo = Combination({"diseno": "llamas", "tamano": "grande"}, "llamas-grande")
-    with pytest.raises(BuildError, match="STEP file not found"):
-        CajasMusicalesGroup(tmp_path).build(combo)
-    with pytest.raises(BuildError, match="needs the sources directory"):
-        CajasMusicalesGroup(None).build(combo)
-    with pytest.raises(BuildError, match="sources directory not found"):
-        CajasMusicalesGroup(tmp_path / "nope").build(combo)
-
-
-def test_ambiguous_step_is_rejected(tmp_path: Path, tiny_sources: Path) -> None:
-    src = next(tiny_sources.glob("Caja_v2_Llamas_Grande_*.step"))
-    (tmp_path / "Caja_v2_Llamas_Grande_1x1x1.step").write_bytes(src.read_bytes())
-    (tmp_path / "Caja_v2_Llamas_Grande_2x2x2.step").write_bytes(src.read_bytes())
-    combo = Combination({"diseno": "llamas", "tamano": "grande"}, "llamas-grande")
-    with pytest.raises(BuildError, match="ambiguous"):
-        CajasMusicalesGroup(tmp_path).build(combo)
-
-
-def test_corrupt_step_is_a_clear_error(tmp_path: Path) -> None:
-    (tmp_path / "Caja_v2_Llamas_Grande_1x1x1.step").write_text("this is not a STEP file\n")
-    combo = Combination({"diseno": "llamas", "tamano": "grande"}, "llamas-grande")
-    with pytest.raises(BuildError, match=r"cannot read STEP file|no assembly"):
-        CajasMusicalesGroup(tmp_path).build(combo)
-
-
-def test_extra_part_in_step_is_rejected(tmp_path: Path) -> None:
-    from .conftest import write_tiny_box_step
-
-    parts = {"Caja": (0.5, 0.5, 0.5), "Tapa_electronica": (0.5, 0.5, 0.5), "Extra": (0.1, 0.1, 0.1)}
-    write_tiny_box_step(tmp_path / "Caja_v2_Llamas_Grande_1x1x1.step", parts)
-    combo = Combination({"diseno": "llamas", "tamano": "grande"}, "llamas-grande")
-    built = CajasMusicalesGroup(tmp_path).build(combo)
-    with pytest.raises(BuildError, match="part_labels do not match"):
-        model_from_built(built, combo.key, OPT)
+def test_cajas_musicales_rejects_unknown_parameter_values() -> None:
+    group = CajasMusicalesGroup()
+    with pytest.raises(BuildError, match="unknown diseno"):
+        group.build(Combination({"diseno": "espiral", "tamano": "pequeno"}, "espiral-pequeno"))
+    with pytest.raises(BuildError, match="unknown tamano"):
+        group.build(Combination({"diseno": "rombos", "tamano": "enorme"}, "rombos-enorme"))
 
 
 @pytest.mark.parametrize("bad", ["Tapa electrónica", "Caja/1", "ñandú", "a.b"])
