@@ -67,7 +67,7 @@ def main() -> int:
     print(f"STEP: {step_path}")
 
     if args.png:
-        from scripts.preview import render  # noqa: PLC0415  (optional heavy deps)
+        from scripts.preview import render  # imported lazily: optional heavy deps (numpy, vtk)
 
         png_path = OUT_DIR / f"exterior-{combo_key}.png"
         render(params, (1200, 1020), "iso").save(png_path)
