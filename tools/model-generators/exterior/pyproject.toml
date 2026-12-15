@@ -50,3 +50,7 @@ python_version = "3.12"
 strict = false
 ignore_missing_imports = true
 files = ["src", "scripts", "tests"]
+# src/ is the import root for the package; scripts/ and tests/ are top-level modules. Without this,
+# mypy sees scripts/preview.py as both "preview" and "scripts.preview" and aborts.
+explicit_package_bases = true
+mypy_path = "src"

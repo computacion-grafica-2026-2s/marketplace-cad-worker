@@ -19,7 +19,7 @@ class Built:
 
 @pytest.fixture(scope="session")
 def built() -> dict[str, Built]:
-    """All 18 combinations, built once per test session."""
+    """All 6 ENUM combinations (default size), built once per test session."""
     out: dict[str, Built] = {}
     for params in combinations():
         t0 = time.perf_counter()
