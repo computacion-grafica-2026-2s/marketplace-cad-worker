@@ -15,6 +15,7 @@ import pytest
 from moto.server import ThreadedMotoServer
 
 from catalog_builder.cli import main
+from catalog_builder.groups import BuildError
 
 BUCKET = "catalog-e2e"
 SECRET = "e2e-secret-key-value"
@@ -110,13 +111,19 @@ def test_verify_fails_on_an_empty_folder(tmp_path: Path, capsys: pytest.CaptureF
     assert "current.json not found" in capsys.readouterr().err
 
 
-@pytest.mark.usefixtures("needs_u3d")
-def test_build_with_missing_sources_fails_with_exit_1(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_build_failure_exits_with_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    code = main(["build", "--group", "cajas_musicales", "--out", str(tmp_path), "--sources", str(tmp_path)])
+    # cajas_musicales is now parametric and needs no sources; force a build failure by making every demo
+    # combination raise (the CLI runs the build in-process with --jobs 1, so a monkeypatch applies).
+    from catalog_builder.groups.demo import DemoGroup
+
+    def boom(self: DemoGroup, combination: object) -> object:
+        raise BuildError("forced failure")
+
+    monkeypatch.setattr(DemoGroup, "build", boom)
+    code = main(["build", "--group", "demo", "--out", str(tmp_path), "--tolerance", "0.5"])
     assert code == 1
     err = capsys.readouterr().err
-    assert "15 combination(s) failed" in err
-    assert "STEP file not found" in err
+    assert "combination(s) failed" in err
     assert not (tmp_path / "catalog" / "current.json").exists()

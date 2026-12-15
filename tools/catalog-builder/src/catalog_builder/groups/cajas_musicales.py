@@ -1,36 +1,36 @@
-"""Group `cajas_musicales`: 15 fixed STEP files (5 designs x 3 sizes), one product template `music-box`.
-
-Files are named `Caja_v2_<Diseno>_<Tamano>_<LxAxH>.step` with "Pequena" written without the eñe.
-"""
-
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from build123d import Compound, import_step
+from build123d import Color, Compound, Shape
 
 from catalog_builder.groups.base import BuildError, BuiltModel, Combination
+from catalog_builder.groups.caja_parametrica import COLORES, generar_caja
 
-DESIGNS = {  # parameter value -> file name token
+# Parameter value -> name token expected by generar_caja (first letter upper-case, as in DISENOS).
+DESIGNS = {
     "abanico": "Abanico",
     "floral": "Floral",
     "llamas": "Llamas",
     "mandala": "Mandala",
     "rombos": "Rombos",
 }
-SIZES = {
-    "pequeno": "Pequena",
-    "mediano": "Mediana",
-    "grande": "Grande",
+# Parameter value -> (largo, ancho, alto) in mm. Matches the backend seed option labels.
+SIZES: dict[str, tuple[float, float, float]] = {
+    "pequeno": (110.0, 80.0, 65.0),
+    "mediano": (150.0, 110.0, 85.0),
+    "grande": (200.0, 140.0, 105.0),
 }
+# Wall thickness (mm), fixed for every size.
+ESPESOR = 3.0
+
 PART_LABELS = {
     "Caja": "Caja",
     "Tapa_electronica": "Tapa electrónica",
     "Tapa_bisagra": "Tapa con bisagra",
     "Pasador": "Pasador",
 }
-
 
 # Texts of the technical drawing (title block). Same labels as the product in the backend seed.
 PRODUCT_NAME = "Caja musical"
@@ -51,6 +51,12 @@ OPTION_LABELS = {
 }
 
 
+def _coloured(part: Shape, label: str) -> Shape:
+    part.label = label
+    part.color = Color(*COLORES[label])
+    return part
+
+
 class CajasMusicalesGroup:
     group = "cajas_musicales"
     template_id = "music-box"
@@ -59,7 +65,9 @@ class CajasMusicalesGroup:
     option_labels = OPTION_LABELS
 
     def __init__(self, sources_dir: Path | None = None) -> None:
-        self.sources_dir = sources_dir
+        # The geometry comes from code, not from source files; the argument keeps the constructor
+        # uniform with the other groups.
+        del sources_dir
 
     def combinations(self) -> Sequence[Combination]:
         return [
@@ -68,28 +76,33 @@ class CajasMusicalesGroup:
             for tamano in SIZES
         ]
 
-    def step_path(self, combination: Combination) -> Path:
-        """Locate the STEP file of a combination. Exactly one file must match."""
-        if self.sources_dir is None:
-            raise BuildError("cajas_musicales needs the sources directory (--sources or CATALOG_SOURCES_DIR)")
-        if not self.sources_dir.is_dir():
-            raise BuildError(f"sources directory not found: {self.sources_dir}")
-        diseno = DESIGNS[combination.params["diseno"]]
-        tamano = SIZES[combination.params["tamano"]]
-        pattern = f"Caja_v2_{diseno}_{tamano}_*.step"
-        found = sorted(self.sources_dir.glob(pattern))
-        if not found:
-            raise BuildError(f"STEP file not found: {self.sources_dir}/{pattern}")
-        if len(found) > 1:
-            raise BuildError(f"ambiguous STEP files for {combination.key}: {[p.name for p in found]}")
-        return found[0]
-
     def build(self, combination: Combination) -> BuiltModel:
-        path = self.step_path(combination)
+        diseno = self._lookup(DESIGNS, combination.params, "diseno")
+        largo, ancho, alto = self._size(combination.params)
         try:
-            shape = import_step(path)
-        except Exception as exc:  # OCP raises assorted exception types on corrupt files
-            raise BuildError(f"cannot read STEP file {path.name}: {exc}") from exc
-        if not isinstance(shape, Compound) or not list(shape.children):
-            raise BuildError(f"STEP file {path.name} has no assembly with parts")
-        return BuiltModel(shape=shape, part_labels=dict(PART_LABELS))
+            partes = generar_caja(diseno, largo, ancho, alto, ESPESOR)
+        except ValueError as exc:
+            raise BuildError(f"{self.group}/{combination.key}: {exc}") from exc
+        except Exception as exc:  # OCP boolean/meshing failures surface as assorted exception types
+            raise BuildError(f"{self.group}/{combination.key}: cannot build the model: {exc}") from exc
+
+        children = []
+        for name in PART_LABELS:  # stable order: Caja, Tapa_electronica, Tapa_bisagra, Pasador
+            children.append(_coloured(partes[name], name))
+        root = Compound(children=children)
+        root.label = f"Caja_musical_{combination.key}"
+        return BuiltModel(shape=root, part_labels=dict(PART_LABELS))
+
+    @staticmethod
+    def _lookup(table: Mapping[str, str], params: Mapping[str, str], name: str) -> str:
+        value = params.get(name)
+        if value is None or value not in table:
+            raise BuildError(f"cajas_musicales: unknown {name} {value!r}")
+        return table[value]
+
+    @staticmethod
+    def _size(params: Mapping[str, str]) -> tuple[float, float, float]:
+        value = params.get("tamano")
+        if value is None or value not in SIZES:
+            raise BuildError(f"cajas_musicales: unknown tamano {value!r}")
+        return SIZES[value]
