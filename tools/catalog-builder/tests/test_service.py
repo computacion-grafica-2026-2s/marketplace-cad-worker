@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Mapping
 
 import pytest
@@ -13,6 +14,8 @@ from catalog_builder.service.app import create_app
 from catalog_builder.service.config import Secret, ServiceConfig, ServiceConfigError, load_config
 
 API_KEY = "test-shared-key"
+FAKE_PDF = b"%PDF-fake"
+FAKE_PDF_SHA256 = hashlib.sha256(FAKE_PDF).hexdigest()
 
 
 class _FakePlanner:
@@ -26,7 +29,14 @@ class _FakePlanner:
     def __init__(self) -> None:
         self.builds: list[str] = []
 
-    def __call__(self, template_id: str, params: Mapping[str, str], tolerance: float) -> BuildPlan:
+    def __call__(
+        self,
+        template_id: str,
+        params: Mapping[str, str],
+        tolerance: float,
+        *,
+        with_pdf: bool = False,
+    ) -> BuildPlan:
         del tolerance
         if template_id == "music-box":
             raise OnDemandError(f"template {template_id!r} cannot be built on demand")
@@ -37,7 +47,13 @@ class _FakePlanner:
 
         def produce() -> BuiltGlb:
             self.builds.append(key)
-            return BuiltGlb(group=group, key=key, glb=b"glTF-fake", parts=[PartLabel("Tablero", "Tablero")])
+            return BuiltGlb(
+                group=group,
+                key=key,
+                glb=b"glTF-fake",
+                parts=[PartLabel("Tablero", "Tablero")],
+                pdf=b"%PDF-fake" if with_pdf else None,
+            )
 
         return BuildPlan(group=group, key=key, _produce=produce)
 
@@ -91,6 +107,9 @@ def test_valid_interior_request_returns_the_contract(client: TestClient) -> None
         "glb_path": "catalog/ondemand/muebles_interior/con-roble-l175-a90.glb",
         "cached": False,
         "parts": [{"name": "Tablero", "label": "Tablero"}],
+        "pdf_path": "catalog/ondemand/muebles_interior/con-roble-l175-a90.pdf",
+        "pdf_size_bytes": len(FAKE_PDF),
+        "pdf_sha256": FAKE_PDF_SHA256,
     }
 
 
@@ -100,14 +119,26 @@ def test_second_request_for_the_same_key_is_cached(
     payload = {"template_id": "exterior-study", "parameters": {"largo": "200", "ancho": "120"}}
     first = client.post("/ondemand/model", headers=_auth(), json=payload)
     assert first.json()["cached"] is False
-    # The miss built exactly once and uploaded the GLB.
+    # The miss built exactly once (one mesh) and uploaded BOTH the GLB and the PDF.
     assert planner.builds == ["con-roble-l200-a120"]
-    assert store.puts == ["catalog/ondemand/muebles_exterior/con-roble-l200-a120.glb"]
+    assert store.puts == [
+        "catalog/ondemand/muebles_exterior/con-roble-l200-a120.glb",
+        "catalog/ondemand/muebles_exterior/con-roble-l200-a120.pdf",
+    ]
+    assert first.json()["pdf_path"] == "catalog/ondemand/muebles_exterior/con-roble-l200-a120.pdf"
 
     second = client.post("/ondemand/model", headers=_auth(), json=payload)
     assert second.status_code == 200
     assert second.json()["cached"] is True
     assert second.json()["glb_path"] == "catalog/ondemand/muebles_exterior/con-roble-l200-a120.glb"
+    # The hit served both artefacts WITHOUT rebuilding: no new build, no new upload.
+    assert planner.builds == ["con-roble-l200-a120"]
+    assert store.puts == [
+        "catalog/ondemand/muebles_exterior/con-roble-l200-a120.glb",
+        "catalog/ondemand/muebles_exterior/con-roble-l200-a120.pdf",
+    ]
+    assert second.json()["pdf_path"] == "catalog/ondemand/muebles_exterior/con-roble-l200-a120.pdf"
+    assert second.json()["pdf_sha256"] == FAKE_PDF_SHA256
 
 
 def test_a_cache_hit_does_not_rebuild_and_returns_no_parts(
@@ -115,12 +146,15 @@ def test_a_cache_hit_does_not_rebuild_and_returns_no_parts(
 ) -> None:
     """A cache HIT must return instantly WITHOUT running the build (the blocking-issue regression test).
 
-    Pre-seed the store so the very first request is a hit; the planner's build callback must never run
-    and no upload must happen. On a pure hit there is no built model, so `parts` is empty while the rest
-    of the contract (key, group, glb_path, cached) is intact.
+    Pre-seed the store (BOTH the GLB and the PDF) so the very first request is a hit for both artefacts;
+    the planner's build callback must never run and no upload must happen. On a pure hit there is no
+    built model, so `parts` is empty while the rest of the contract (key, group, glb_path, cached) is
+    intact, and the PDF is served from storage (its size+sha256 come from the cached bytes).
     """
     key = "catalog/ondemand/muebles_interior/con-roble-l175-a90.glb"
+    pdf_key = "catalog/ondemand/muebles_interior/con-roble-l175-a90.pdf"
     store.seed(key, b"glTF-already-cached")
+    store.seed(pdf_key, FAKE_PDF)
     payload = {
         "template_id": "interior-study",
         "parameters": {"cajon": "con", "acabado": "roble", "largo": "175", "ancho": "90"},
@@ -137,6 +171,9 @@ def test_a_cache_hit_does_not_rebuild_and_returns_no_parts(
         "glb_path": key,
         "cached": True,
         "parts": [],
+        "pdf_path": pdf_key,
+        "pdf_size_bytes": len(FAKE_PDF),
+        "pdf_sha256": FAKE_PDF_SHA256,
     }
 
 

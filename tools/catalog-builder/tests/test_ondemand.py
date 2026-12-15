@@ -10,9 +10,12 @@ from catalog_builder.ondemand import (
     build_single,
     group_for_template,
     ondemand_key,
+    ondemand_pdf_key,
     plan_build,
 )
 from catalog_builder.ondemand_cache import (
+    PDF_CACHE_CONTROL,
+    PDF_CONTENT_TYPE,
     CacheError,
     CacheResult,
     InMemoryObjectStore,
@@ -20,6 +23,7 @@ from catalog_builder.ondemand_cache import (
 )
 
 GLB_MAGIC = b"glTF"
+PDF_MAGIC = b"%PDF-"
 
 
 def test_ondemand_allowlist_excludes_the_music_box() -> None:
@@ -38,6 +42,12 @@ def test_group_for_template_resolves_the_furniture_groups() -> None:
 def test_ondemand_key_is_canonical() -> None:
     assert ondemand_key("muebles_interior", "con-roble-l175-a90") == (
         "catalog/ondemand/muebles_interior/con-roble-l175-a90.glb"
+    )
+
+
+def test_ondemand_pdf_key_is_canonical() -> None:
+    assert ondemand_pdf_key("muebles_interior", "con-roble-l175-a90") == (
+        "catalog/ondemand/muebles_interior/con-roble-l175-a90.pdf"
     )
 
 
@@ -84,6 +94,55 @@ def test_plan_build_resolves_the_key_without_building() -> None:
     built = plan.build()
     assert built.glb[:4] == GLB_MAGIC
     assert built.key == "con-roble-l175-a90"
+
+
+def test_plan_build_with_pdf_produces_a_valid_pdf_from_the_same_model() -> None:
+    """A `with_pdf=True` build produces both the GLB and a real plano técnico PDF from one mesh.
+
+    This exercises the real pipeline (`technical_drawing` + `build_pdf`), so it needs the IDTFConverter
+    (CATALOG_IDTF_CONVERTER). The GLB-only contract is unchanged: `pdf` is None without `with_pdf`.
+    """
+    glb_only = plan_build(
+        "interior-study", {"cajon": "con", "acabado": "roble", "largo": "175", "ancho": "90"}
+    ).build()
+    assert glb_only.pdf is None  # Part-3 GLB-only path is untouched
+
+    built = plan_build(
+        "interior-study",
+        {"cajon": "con", "acabado": "roble", "largo": "175", "ancho": "90"},
+        with_pdf=True,
+    ).build()
+    assert built.glb[:4] == GLB_MAGIC
+    assert built.pdf is not None
+    assert built.pdf[:5] == PDF_MAGIC
+    assert len(built.pdf) > 20_000  # a real multi-sheet plano técnico, not a stub
+    assert built.pdf_bucket_key == "catalog/ondemand/muebles_interior/con-roble-l175-a90.pdf"
+
+
+def test_pdf_is_cached_under_the_pdf_key_and_a_hit_does_not_rebuild() -> None:
+    store = InMemoryObjectStore()
+    plan = plan_build(
+        "interior-study",
+        {"cajon": "con", "acabado": "roble", "largo": "175", "ancho": "90"},
+        with_pdf=True,
+    )
+    assert plan.pdf_bucket_key == "catalog/ondemand/muebles_interior/con-roble-l175-a90.pdf"
+
+    built = plan.build()
+    assert built.pdf is not None
+    pdf_bytes = built.pdf
+    miss = get_or_build(store, plan.pdf_bucket_key, lambda: pdf_bytes, PDF_CONTENT_TYPE, PDF_CACHE_CONTROL)
+    assert miss.cached is False
+    assert miss.glb[:5] == PDF_MAGIC  # `CacheResult.glb` carries the stored body of any artefact
+    assert store.puts == [plan.pdf_bucket_key]
+
+    def _rebuilt() -> bytes:
+        raise AssertionError("rebuilt")
+
+    hit = get_or_build(store, plan.pdf_bucket_key, _rebuilt, PDF_CONTENT_TYPE, PDF_CACHE_CONTROL)
+    assert hit.cached is True
+    assert hit.glb == pdf_bytes
+    assert store.puts == [plan.pdf_bucket_key]  # no second upload
 
 
 def test_plan_build_validates_before_building() -> None:
