@@ -35,16 +35,15 @@ def test_list_json_has_the_agreed_shape_and_counts(capsys: pytest.CaptureFixture
     assert {k: v["combinations"] for k, v in data.items()} == {
         "music-box": 15,
         "exterior-study": 36,
-        "interior-study": 18,
+        "interior-study": 6,
     }
     assert data["interior-study"] == {
         "group": "muebles_interior",
         "parameters": {
-            "ancho": ["120", "140", "160"],
             "cajon": ["sin", "con"],
             "acabado": ["roble", "nogal", "blanco"],
         },
-        "combinations": 18,
+        "combinations": 6,
     }
     assert "demo" not in out
     for entry in data.values():
@@ -71,7 +70,7 @@ def test_list_json_is_the_committed_snapshot(capsys: pytest.CaptureFixture[str])
 def test_check_domain_passes_when_the_files_match(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     code, out, err = run(capsys, "check-domain", "--domains", str(SNAPSHOT))
     assert code == 0, err
-    assert "3 templates, 69 combinations" in out
+    assert "3 templates, 57 combinations" in out
     # Key order in the other file does not matter.
     shuffled = {
         k: json.loads(SNAPSHOT.read_text())[k] for k in ("music-box", "interior-study", "exterior-study")
@@ -84,7 +83,7 @@ def test_value_order_difference_is_a_warning_not_a_failure(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     data = json.loads(SNAPSHOT.read_text())
-    data["interior-study"]["parameters"]["ancho"].reverse()
+    data["interior-study"]["parameters"]["acabado"].reverse()
     code, out, _ = run(capsys, "check-domain", "--domains", str(write(tmp_path, data)))
     assert code == 0
     assert "different order" in out

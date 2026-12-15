@@ -137,13 +137,13 @@ El grupo `demo` (`groups/demo.py`: una caja o un cilindro con una perilla, 2 com
 `catalog-builder list --json` imprime el dominio de todos los grupos de producción (`demo` no entra), con este formato estable
 (plantillas ordenadas, valores como cadenas en el orden del dominio):
 ```json
-{"interior-study": {"group": "muebles_interior", "parameters": {"ancho": ["120", "140", "160"], "cajon": ["sin", "con"]}, "combinations": 18}}
+{"interior-study": {"group": "muebles_interior", "parameters": {"cajon": ["sin", "con"], "acabado": ["roble", "nogal", "blanco"]}, "combinations": 6}}
 ```
 Es el mismo formato que produce el backend con `scripts/catalog_domain.py`. `catalog-builder check-domain --domains <archivo.json>` compara
 el dominio del builder con otro archivo de ese formato: termina con 0 si coinciden y con 1 si no, con un informe de las plantillas,
 los parámetros y los valores que faltan o sobran en cada sentido (y avisa, sin fallar, si solo cambia el orden de los valores).
 
-**Snapshot.** `tests/fixtures/catalog_domains.json` guarda el dominio actual (cajas 15, exterior 36, interior 18) y una prueba exige que
+**Snapshot.** `tests/fixtures/catalog_domains.json` guarda el dominio actual (cajas 15, exterior 36, interior 6) y una prueba exige que
 `list --json` coincida byte a byte. Un cambio de dominio rompe esa prueba, así que el cambio queda visible en el diff del PR. Para regenerarlo:
 ```sh
 cd tools/catalog-builder

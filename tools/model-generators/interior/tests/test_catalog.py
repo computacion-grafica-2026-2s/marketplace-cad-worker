@@ -12,7 +12,6 @@ from interior_models import (
     PARAMETER_LABELS,
     PARAMETERS,
     TEMPLATE_ID,
-    build,
     combinations,
     key,
 )

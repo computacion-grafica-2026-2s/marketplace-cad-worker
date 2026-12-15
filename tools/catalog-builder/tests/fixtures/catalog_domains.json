@@ -26,11 +26,6 @@
   "interior-study": {
     "group": "muebles_interior",
     "parameters": {
-      "ancho": [
-        "120",
-        "140",
-        "160"
-      ],
       "cajon": [
         "sin",
         "con"
@@ -41,7 +36,7 @@
         "blanco"
       ]
     },
-    "combinations": 18
+    "combinations": 6
   },
   "music-box": {
     "group": "cajas_musicales",

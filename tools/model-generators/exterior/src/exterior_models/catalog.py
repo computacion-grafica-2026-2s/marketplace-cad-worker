@@ -62,7 +62,7 @@ def validate(params: dict[str, str]) -> None:
     if extra:
         raise ValueError(f"unknown parameters: {sorted(extra)}")
     if enum_keys != set(PARAMETERS):
-        raise ValueError(f"parameters must include {sorted(PARAMETERS)}, got {sorted(params)}")
+        raise ValueError(f"parameters must include exactly {sorted(PARAMETERS)}, got {sorted(params)}")
     for name, allowed in PARAMETERS.items():
         if params[name] not in allowed:
             raise ValueError(f"invalid value {params[name]!r} for {name!r}; allowed: {allowed}")
