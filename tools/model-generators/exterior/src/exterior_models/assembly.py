@@ -5,7 +5,7 @@ from __future__ import annotations
 from build123d import Compound, Location, Shape
 
 from . import macro
-from .catalog import GROUP, TEMPLATE_ID, validate
+from .catalog import GROUP, TEMPLATE_ID, numeric_value, validate
 from .colors import BLACK, STEEL_SATIN, color, finish_rgb
 from .furniture import screw, seat_base, seat_top, table_base, table_top
 from .macro import Layout
@@ -35,7 +35,13 @@ def build(params: dict[str, str]) -> tuple[Compound, dict[str, str]]:
     sub-assemblies (`Taburete_n`, `Banca_n`, `Sombrilla`), whose children are the leaves.
     """
     validate(params)
-    lay = macro.layout(params["forma"], params["capacidad"], params["sombrilla"])
+    lay = macro.layout(
+        params["forma"],
+        params["capacidad"],
+        params["sombrilla"],
+        largo=numeric_value(params, "largo"),
+        ancho=numeric_value(params, "ancho"),
+    )
     labels: dict[str, str] = {}
     children: list[Shape] = []
 

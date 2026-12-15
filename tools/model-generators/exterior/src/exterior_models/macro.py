@@ -24,12 +24,13 @@ Point = tuple[float, float]
 
 @dataclass(frozen=True)
 class Layout:
-    """Everything the macro derives from (forma, capacidad, sombrilla)."""
+    """Everything the macro derives from (forma, capacidad, sombrilla, and optional largo/ancho)."""
 
     hexagonal: bool
     capacity: int
     hex_radius: float  # 0 for rectangular
     table_length: float  # 0 for hexagonal
+    table_width: float  # rectangular table width (Y); defaults to TABLE_WIDTH
     table_bolts: tuple[Point, ...]
     seat_bolts: tuple[Point, ...]
     plate_half_length: float  # rectangular table plate half length (x)
@@ -62,13 +63,34 @@ class Layout:
         """Total screws, as the macro computes `TotalTornillos`."""
         return len(self.table_bolts) + self.seat_count * len(self.seat_bolts)
 
+    @property
+    def table_plate_half_width(self) -> float:
+        """Half width (Y) of the rectangular table plate: covers the bolts, min 12 (the original)."""
+        if self.hexagonal or not self.table_bolts:
+            return 12.0
+        return max(12.0, max(abs(y) for _, y in self.table_bolts) + 4.0)
 
-def layout(forma: str, capacidad: str, sombrilla: str) -> Layout:
+
+def layout(
+    forma: str,
+    capacidad: str,
+    sombrilla: str,
+    largo: float | None = None,
+    ancho: float | None = None,
+) -> Layout:
+    """Layout for one combination.
+
+    `largo`/`ancho` (cm) are optional. When given, they override the rectangular table length/width
+    (the hexagonal table ignores them: its size comes from `capacidad`). When absent, the length is
+    derived from `capacidad` and the width is the default `TABLE_WIDTH`, preserving the original 36
+    pre-generated combinations exactly.
+    """
     cap = int(capacidad)
     hexagonal = forma == "hexagonal"
     if hexagonal:
         radius = {4: 75.0, 6: 95.0, 8: 115.0}[cap]
         length = 0.0
+        width = TABLE_WIDTH
         table_bolts = tuple(
             (14 * math.cos(i * math.pi / 3), 14 * math.sin(i * math.pi / 3)) for i in range(6)
         )
@@ -76,11 +98,15 @@ def layout(forma: str, capacidad: str, sombrilla: str) -> Layout:
         seats = cap
     else:
         radius = 0.0
-        length = {4: 120.0, 6: 180.0, 8: 240.0}[cap]
+        length = largo if largo is not None else {4: 120.0, 6: 180.0, 8: 240.0}[cap]
+        width = ancho if ancho is not None else TABLE_WIDTH
+        # Table-plate bolts sit a bit inside the plate edge in Y, scaling with the width so a wider
+        # table keeps them under the plate. Default width (90) reproduces the original y = +-8.
+        by = max(4.0, width / 2 - 37.0)
         if cap == 8:
-            table_bolts = ((-20, -8), (0, -8), (20, -8), (-20, 8), (0, 8), (20, 8))
+            table_bolts = ((-20, -by), (0, -by), (20, -by), (-20, by), (0, by), (20, by))
         else:
-            table_bolts = ((-11, -8), (11, -8), (11, 8), (-11, 8))
+            table_bolts = ((-11, -by), (11, -by), (11, by), (-11, by))
         x = length / 2 - 18
         seat_bolts = (
             (-x - 5, -8),
@@ -98,6 +124,7 @@ def layout(forma: str, capacidad: str, sombrilla: str) -> Layout:
         capacity=cap,
         hex_radius=radius,
         table_length=length,
+        table_width=width,
         table_bolts=table_bolts,
         seat_bolts=seat_bolts,
         plate_half_length=25.0 if cap == 8 else 15.0,
@@ -117,5 +144,5 @@ def seat_positions(lay: Layout) -> list[Point]:
             )
             for i in range(lay.capacity)
         ]
-    offset = TABLE_WIDTH / 2 + 25
+    offset = lay.table_width / 2 + 25
     return [(0.0, -offset), (0.0, offset)]
